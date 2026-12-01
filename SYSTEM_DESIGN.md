@@ -151,6 +151,7 @@ The data model may also change once existing GMEC indicators are mapped to the f
 
 | Decision | Choice |
 |---|---|
+| Tool for V1 | **Web app as a GMEC team pilot.** An Excel toolkit (no macros) was considered for lower cost and maintenance; revisit after the pilot |
 | Kind of app | **Next.js with server code**; in V1 the server only builds pages |
 | Where the code lives | A new **`web/` folder** in this repository; the prototype stays in `/prototype` |
 | How the team gets the real app | **Same link**: Vercel's Root Directory switches from `prototype` to `web` when V1 is approved |
