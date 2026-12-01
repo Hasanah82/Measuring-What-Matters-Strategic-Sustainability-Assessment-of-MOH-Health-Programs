@@ -8,8 +8,8 @@ How the app in [BRIEF.md](./BRIEF.md) is built. One page, by design. If this fil
 |---|---|---|
 | All pages and logic | **The user's browser** | Next.js + TypeScript + Tailwind |
 | Saved assessment | **The user's browser** (local storage) | Same browser and computer only |
-| Hosting | **Vercel** | Only serves the website files; receives no assessment data |
-| Server routes | **None** | Nothing to secure on a server, because no data leaves the browser |
+| Hosting | **Vercel** | Serves the app; receives no assessment data |
+| Server code | **Vercel (Next.js, Singapore)** | Builds pages only in V1; no route receives assessment data (see SYSTEM_DESIGN.md) |
 | Database, login, AI, paid services | **None** | Out of scope (brief, section 3) |
 
 ## 2. Pages
