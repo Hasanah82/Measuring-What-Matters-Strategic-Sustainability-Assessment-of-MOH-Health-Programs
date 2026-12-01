@@ -26,6 +26,7 @@ Use a joint assessment approach, with the M&E officer operating the application 
 - Consolidated assessment summary.
 - Proposed management recommendations and next steps.
 - Local saving of assessment progress.
+- Download and open an assessment draft as a file, to back up or share within the M&E team.
 - Print-friendly assessment report.
 
 ### Out of Scope — Version 1
@@ -47,6 +48,7 @@ Use a joint assessment approach, with the M&E officer operating the application 
 - **F6. Decision Support:** As an M&E officer, I want to record proposed recommendations, justification and next steps, so that findings can inform management decisions. Options: Continue, Improve, Redesign, Scale, Stop. The application does not replace professional judgement or authorised management decisions.
 - **F7. Save and Resume:** As an M&E officer, I want to save and resume an assessment on the same browser, so that I do not lose progress.
 - **F8. Report:** As an M&E officer, I want to print or save a consolidated report as a PDF using the browser, so that findings can be shared with programme owners and decision-makers.
+- **F9. Draft File:** As an M&E officer, I want to download my assessment as a draft file and open it again later or on another computer, so that I can back up my work and share drafts with my M&E team. Only one person should work on the live draft at a time.
 
 ## 5. Sustainability Assessment Framework
 Use three provisional guided questions per domain.
@@ -114,6 +116,7 @@ Use illustrative, non-sensitive programme-level data only.
 - Users can record a proposed management decision and justification.
 - Assessment progress is retained when the browser is refreshed.
 - A consolidated report can be printed or saved as PDF.
+- An assessment draft can be downloaded as a file and opened again with all inputs restored.
 - The application can be deployed and accessed through Vercel.
 
 The priority is a functional end-to-end assessment workflow, not a full-scale enterprise system.
