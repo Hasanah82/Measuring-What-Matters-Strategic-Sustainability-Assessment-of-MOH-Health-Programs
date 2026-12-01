@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Programme profile – Measuring What Matters (prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230f6e56%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="proto-banner" role="note">Prototype: illustrative data only. Nothing is saved.</div>
+<header class="site-header">
+<div class="wrap header-row">
+<a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">MW</span><span><span class="brand-name">Measuring What Matters</span><span class="brand-sub">Skim PeKa B40</span></span></a>
+<span class="saved">Saved · 7:40 pm</span>
+</div>
+<nav class="wrap steps" aria-label="Steps">
+<a href="profile.html" aria-current="page">1 Profile</a>
+<a href="assessment.html">2 Assessment</a>
+<a href="summary.html">3 Summary</a>
+<a href="decision.html">4 Decision</a>
+<a href="report.html">Report</a>
+</nav>
+</header>
+<main class="wrap page">
+<div><h1>Programme profile</h1><p class="lead">Set the context for the assessment. Use programme-level information only.</p></div>
+<section class="card" aria-labelledby="about-h">
+<h2 id="about-h">About the programme</h2>
+<div class="grid-auto">
+<label class="field">Programme name<input value="Skim Peduli Kesihatan (PeKa B40)"></label>
+<label class="field">Responsible agency<input value="ProtectHealth Corporation (under MOH)"></label>
+<label class="field">Assessed by<input value="SPME, Planning Division"></label>
+<label class="field">Assessment date<input value="1 December 2026"></label>
+</div>
+<label class="field">Objectives<textarea rows="2" placeholder="Programme objectives as stated in programme documents"></textarea></label>
+<div class="grid-auto">
+<label class="field">Target population<textarea rows="2" placeholder="Who the programme is for"></textarea></label>
+<label class="field">Intended outcomes<textarea rows="2" placeholder="What should change for the population"></textarea></label>
+</div>
+<label class="field">Programme representatives in this session<input placeholder="Names or roles"></label>
+</section>
+<section class="card" aria-labelledby="data-h">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+<h2 id="data-h">Existing performance data</h2>
+<span class="tag tag-amber">Illustrative figures, not official MOH data</span>
+</div>
+<div class="table-box">
+<table style="min-width:720px">
+<thead><tr><th>Indicator</th><th>Type</th><th>Target</th><th>Achieved</th><th>Period</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Health screenings completed</td><td>Output</td><td>500,000</td><td>410,000</td><td>2025</td><td>Annual report</td></tr>
+<tr><td>Screened clients with a follow-up visit</td><td>Outcome</td><td>70%</td><td>55%</td><td>2025</td><td>Programme database</td></tr>
+<tr><td>Participating clinics</td><td>Process</td><td>2,000</td><td>1,850</td><td>2025</td><td>Provider register</td></tr>
+</tbody></table>
+</div>
+<button type="button" class="btn btn-dashed" title="Not active in the prototype">+ Add indicator</button>
+<div class="grid-auto" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));border-top:1px solid var(--soft);padding-top:16px">
+<label class="field">Budget allocated<input value="RM 100 million"></label>
+<label class="field">Expenditure<input value="RM 82 million"></label>
+<label class="field">Financial period<input value="2025"></label>
+</div>
+<label class="field">Available outcome data<textarea rows="2" placeholder="What outcome data exists, and what is missing?"></textarea></label>
+</section>
+<div class="nav-row">
+<a class="btn" href="index.html">Back to home</a>
+<a class="btn btn-primary" href="assessment.html">Next: Assessment</a>
+</div>
+</main>
+</body>
+</html>

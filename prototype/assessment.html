@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Assessment – Measuring What Matters (prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230f6e56%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="proto-banner" role="note">Prototype: illustrative data only. Nothing is saved.</div>
+<header class="site-header">
+<div class="wrap header-row">
+<a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">MW</span><span><span class="brand-name">Measuring What Matters</span><span class="brand-sub">Skim PeKa B40</span></span></a>
+<span class="saved">Saved · 7:40 pm</span>
+</div>
+<nav class="wrap steps" aria-label="Steps">
+<a href="profile.html">1 Profile</a>
+<a href="assessment.html" aria-current="page">2 Assessment</a>
+<a href="summary.html">3 Summary</a>
+<a href="decision.html">4 Decision</a>
+<a href="report.html">Report</a>
+</nav>
+</header>
+<div class="wrap split">
+<nav class="side" id="domain-list" aria-label="Domains">
+<div class="side-title">Five domains</div>
+</nav>
+<main class="content">
+<div><div class="eyebrow" id="domain-eyebrow">Domain 1 of 5</div><h1 id="domain-title" style="margin-top:2px">Sustained outcomes</h1>
+<p class="lead">Discuss each question with the programme owner, choose the response that best fits the evidence, and note what it's based on.</p></div>
+<div id="questions" style="display:flex;flex-direction:column;gap:18px"></div>
+<section class="card" aria-labelledby="dom-h">
+<h2 id="dom-h">For this domain</h2>
+<label class="field">Implementation challenges<textarea class="domain-note" rows="2" placeholder="What gets in the way?"></textarea></label>
+<label class="field">Evidence gaps<textarea class="domain-note" rows="2" placeholder="What information is missing?"></textarea></label>
+<p class="small">Missing evidence is a finding, not automatically poor programme performance.</p>
+</section>
+<div class="nav-row">
+<a class="btn" id="btn-back" href="profile.html">Back to profile</a>
+<a class="btn btn-primary" id="btn-next" href="#domain-2">Next: Domain 2</a>
+</div>
+</main>
+</div>
+</body>
+</html>

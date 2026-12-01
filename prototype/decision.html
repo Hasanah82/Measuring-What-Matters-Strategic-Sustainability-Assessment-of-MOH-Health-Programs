@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Decision – Measuring What Matters (prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230f6e56%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="proto-banner" role="note">Prototype: illustrative data only. Nothing is saved.</div>
+<header class="site-header">
+<div class="wrap header-row">
+<a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">MW</span><span><span class="brand-name">Measuring What Matters</span><span class="brand-sub">Skim PeKa B40</span></span></a>
+<span class="saved">Saved · 7:40 pm</span>
+</div>
+<nav class="wrap steps" aria-label="Steps">
+<a href="profile.html">1 Profile</a>
+<a href="assessment.html">2 Assessment</a>
+<a href="summary.html">3 Summary</a>
+<a href="decision.html" aria-current="page">4 Decision</a>
+<a href="report.html">Report</a>
+</nav>
+</header>
+<main class="wrap page">
+<div><h1>Decision and recommendations</h1><p class="lead">Record the team's proposed decision, based on the summary of findings.</p></div>
+<section class="card" aria-labelledby="dec-h">
+<h2 id="dec-h">Proposed decision</h2>
+<div role="radiogroup" class="decision-grid" aria-labelledby="dec-h">
+<button type="button" role="radio" class="choice" data-value="continue" aria-checked="false"><span class="opt-title">Continue</span><span class="opt-hint">Keep as it is</span></button>
+<button type="button" role="radio" class="choice" data-value="improve" aria-checked="true"><span class="opt-title">Improve</span><span class="opt-hint">Keep, with changes</span></button>
+<button type="button" role="radio" class="choice" data-value="redesign" aria-checked="false"><span class="opt-title">Redesign</span><span class="opt-hint">Change the approach</span></button>
+<button type="button" role="radio" class="choice" data-value="scale" aria-checked="false"><span class="opt-title">Scale</span><span class="opt-hint">Expand reach</span></button>
+<button type="button" role="radio" class="choice" data-value="stop" aria-checked="false"><span class="opt-title">Stop</span><span class="opt-hint">Phase out</span></button>
+</div>
+<label class="field">Justification<textarea rows="3" placeholder="">Costs are affordable and deliver value, but continuity of care is not shown and follow-up is below target. Improving follow-up and outcome data should come before any decision to scale.</textarea></label>
+<label class="field">Recommendations<textarea rows="3" placeholder="What should change, and why?"></textarea></label>
+</section>
+<section class="card" aria-labelledby="next-h">
+<h2 id="next-h">Next steps</h2>
+<div class="table-box">
+<table style="min-width:600px">
+<thead><tr><th>Action</th><th>Responsible</th><th>Timeline</th></tr></thead>
+<tbody>
+<tr><td>Set up follow-up outcome tracking for screened clients</td><td>Programme team</td><td>[TIMELINE]</td></tr>
+<tr><td>Report reach by state and area</td><td>Programme team with SPME</td><td>[TIMELINE]</td></tr>
+</tbody></table>
+</div>
+<button type="button" class="btn btn-dashed" title="Not active in the prototype">+ Add next step</button>
+</section>
+<p class="small" style="font-size:13px">This is a proposed decision. It supports, and doesn't replace, professional judgement and authorised management decisions.</p>
+<div class="nav-row">
+<a class="btn" href="summary.html">Back to summary</a>
+<a class="btn btn-primary" href="report.html">View report</a>
+</div>
+</main>
+</body>
+</html>
