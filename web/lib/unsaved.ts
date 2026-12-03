@@ -1,4 +1,12 @@
-import type { Assessment } from "./assessment";
+import type { Assessment, Expenditure, Indicator } from "./assessment";
+import { DOMAINS, RESPONSE_OPTIONS } from "./framework";
+import {
+  EXPENDITURE_FIELDS,
+  INDICATOR_CHOICE_LABELS,
+  INDICATOR_TEXT_FIELDS,
+  expenditureName,
+  indicatorName,
+} from "./existingData";
 import { PROFILE_FIELDS } from "./profileFields";
 
 export interface UnsavedItem {
@@ -8,12 +16,57 @@ export interface UnsavedItem {
   value: string;
 }
 
-const PROFILE_LABELS = new Map<string, string>(PROFILE_FIELDS.map((f) => [`profile.${f.key}`, f.label]));
+const TOP_LABELS = new Map<string, string>([
+  ...PROFILE_FIELDS.map((f): [string, string] => [`profile.${f.key}`, f.label]),
+  ["outcomeEvidence", "Outcome data: available outcome evidence"],
+  ["outcomeSource", "Outcome data: source"],
+]);
 
-function show(v: unknown): string {
+const INDICATOR_LABELS = new Map<string, string>([
+  ...INDICATOR_TEXT_FIELDS.map((f): [string, string] => [f.key, f.label]),
+  ...Object.entries(INDICATOR_CHOICE_LABELS),
+]);
+const EXPENDITURE_LABELS = new Map<string, string>(EXPENDITURE_FIELDS.map((f) => [f.key, f.label]));
+
+function show(key: string, v: unknown): string {
   if (v === null || v === undefined) return "(not chosen)";
+  if (key === "domain") return DOMAINS.find((d) => d.number === v)?.name ?? String(v);
+  if (key === "keyIndicator") return v ? "Yes" : "No";
+  if (key === "targetMet") return ({ yes: "Yes", partly: "Partly", no: "No", no_data: "No data" } as Record<string, string>)[String(v)] ?? String(v);
+  if (key === "response") return RESPONSE_OPTIONS.find((o) => o.id === v)?.label ?? String(v);
   if (typeof v === "string") return v === "" ? "(blank)" : v;
   return String(v);
+}
+
+const SKIP_TOP = new Set(["saveId", "lastSavedAt", "version", "assessmentId", "createdAt", "indicators", "expenditure"]);
+
+/** Compares rows by their permanent id, so added, removed and changed rows are named clearly. */
+function compareRows<T extends { id: string }>(
+  saved: T[],
+  current: T[],
+  name: (row: T, position: number) => string,
+  labels: Map<string, string>,
+  items: UnsavedItem[],
+) {
+  const before = new Map(saved.map((r) => [r.id, r]));
+  const nowIds = new Set(current.map((r) => r.id));
+  current.forEach((row, i) => {
+    const old = before.get(row.id);
+    const rowName = name(row, i + 1);
+    for (const key of Object.keys(row) as (keyof T & string)[]) {
+      if (key === "id" || key === "domainSuggested") continue;
+      const value = row[key];
+      if (old ? old[key] !== value : value !== "" && value !== null && value !== false) {
+        items.push({ label: `${rowName}${old ? "" : " (new)"}: ${labels.get(key) ?? key}`, value: show(key, value) });
+      }
+    }
+    if (!old && items.every((it) => !it.label.startsWith(`${rowName} (new)`))) {
+      items.push({ label: `${rowName} (new)`, value: "(added, nothing entered yet)" });
+    }
+  });
+  saved.forEach((row, i) => {
+    if (!nowIds.has(row.id)) items.push({ label: name(row, i + 1), value: "(removed)" });
+  });
 }
 
 /**
@@ -24,10 +77,9 @@ function show(v: unknown): string {
 export function listUnsavedChanges(saved: Assessment | null, current: Assessment | null): UnsavedItem[] {
   if (!current) return [];
   const items: UnsavedItem[] = [];
-  const skip = new Set(["saveId", "lastSavedAt", "version", "assessmentId", "createdAt"]);
 
   function walk(a: unknown, b: unknown, path: string[]) {
-    if (path.length === 1 && skip.has(path[0])) return;
+    if (path.length === 1 && SKIP_TOP.has(path[0])) return;
     if (b !== null && typeof b === "object") {
       const keys = new Set([
         ...Object.keys(b as object),
@@ -44,11 +96,13 @@ export function listUnsavedChanges(saved: Assessment | null, current: Assessment
     }
     if (a !== b) {
       const key = path.join(".");
-      items.push({ label: PROFILE_LABELS.get(key) ?? key, value: show(b) });
+      items.push({ label: TOP_LABELS.get(key) ?? key, value: show(path[path.length - 1], b) });
     }
   }
 
   walk(saved, current, []);
+  compareRows<Indicator>(saved?.indicators ?? [], current.indicators, indicatorName, INDICATOR_LABELS, items);
+  compareRows<Expenditure>(saved?.expenditure ?? [], current.expenditure, expenditureName, EXPENDITURE_LABELS, items);
   return items;
 }
 
