@@ -1,0 +1,9 @@
+# Internal GMEC files (for example the indicator list) must never be
+# committed. Block spreadsheet and CSV files everywhere...
+*.csv
+*.xlsx
+*.xls
+*.xlsm
+*.ods
+# ...except the made-up sample files used by the automated tests.
+!web/test-fixtures/**/*.csv

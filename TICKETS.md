@@ -2,7 +2,7 @@
 
 The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.6). They follow [ARCHITECTURE.md](./ARCHITECTURE.md), [SYSTEM_DESIGN.md](./SYSTEM_DESIGN.md) and the house rules in [CLAUDE.md](./CLAUDE.md). If they disagree, **the brief wins**.
 
-> **Status:** draft for Dr Hasanah's review. No code has been written.
+> **Status:** Ticket 1 done and merged. Plan updated with Dr Hasanah's Ticket 2 answers (indicators, expenditure, CSV import); the new Ticket 4 means later tickets are renumbered, and go-live is now Ticket 12.
 
 ## How the tickets work
 
@@ -11,32 +11,37 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 - **Every ticket must also meet the Definition of Done** in ARCHITECTURE.md section 7, which is not repeated below: seen working, nothing out of scope, no score anywhere, inputs survive a refresh, works on laptop and tablet, no real data, reviewed by a different AI model, checked on a preview link.
 - **"How you'll check it"** lists a few clicks for Dr Hasanah to try on the preview before approving.
 - **Risk levels:** Low = easy to fix if wrong. Medium = could cause rework. High = touches a safety rule (no scores, data stays on the computer, untrusted files).
+- **Internal files:** the GMEC indicator file is internal. It is never committed to the repository, never used as demo data and never used as a test file. Demo data and tests use made-up indicators only.
 
-## Assumptions (please confirm)
+## Decisions and open questions
 
-1. **Previews use a second Vercel project** pointing at the `web/` folder. The current project and live link keep showing the prototype until Ticket 11.
-2. **Demo label wording:** "Illustrative, not official MOH data" (as in CLAUDE.md). ARCHITECTURE.md uses "Illustrative only, not official MOH data". One should be chosen and the other file updated.
-3. **Field lists** in Tickets 2, 3 and 7 are proposals for Dr Hasanah to confirm. They are not official GMEC fields.
+1. **Previews use a second Vercel project** (`mwm_v1_web`) pointing at the `web/` folder. The live project and link keep showing the prototype until Ticket 12. *Done in Ticket 1.*
+2. **Label wording:** "Illustrative, not official MOH data", everywhere. *Decided.*
+3. **Field lists:** the profile, indicator and expenditure fields in Tickets 2 and 3 are confirmed by Dr Hasanah. They can still be changed before Ticket 12 at little cost (the saved record has a version number). The next-step fields in Ticket 8 are still to confirm.
+4. **CSV layout for Ticket 4:** column headings, level spellings, GMEC dimensions and their suggested domains were supplied by Dr Hasanah (headings and spellings only, not the internal file). They are listed in Ticket 4. *Decided.*
 
 ## Overview
 
 | # | Ticket | Brief | Risk |
 |---|---|---|---|
-| 1 | Empty shell | — | Medium |
+| 1 | Empty shell | — | Medium (done) |
 | 2 | Saved record, Home and Programme profile | F1, F7 | Medium |
-| 3 | Existing programme data | F2 | Low |
-| 4 | Assessment pages (five domains) | F3, F4 | Medium |
-| 5 | PeKa B40 demo data | — | Medium |
-| 6 | Summary rules and Summary page | F5 | **High** |
-| 7 | Decision and recommendations | F6 | Medium |
-| 8 | Print-friendly report | F8 | Medium |
-| 9 | Draft file: download and open | F9 | **High** |
-| 10 | Polish and full check | All | Low |
-| 11 | Go live | — | Medium |
+| 3 | Existing programme data: indicators and expenditure | F2 | Medium |
+| 4 | Import indicators from a CSV file | F10 | **High** |
+| 5 | Assessment pages (five domains) | F3, F4 | Medium |
+| 6 | PeKa Sihat demo data | — | Medium |
+| 7 | Summary rules and Summary page | F5 | **High** |
+| 8 | Decision and recommendations | F6 | Medium |
+| 9 | Print-friendly report | F8 | Medium |
+| 10 | Draft file: download and open | F9 | **High** |
+| 11 | Polish and full check | All | Low |
+| 12 | Go live | — | Medium |
 
 ---
 
 ## Ticket 1: Empty shell
+
+> **Status: done.** Merged into `main` after the preview check and an independent review (pull request #1).
 
 **Outcome:** A real Next.js app in the `web/` folder, on its own preview link, showing the six pages as empty placeholders with a working step bar. Nothing is saved yet.
 
@@ -66,19 +71,25 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 **Outcome:** Dr Hasanah can start an assessment, fill in the programme profile, refresh or close the browser, and find her work still there.
 
 **Acceptance criteria**
-- One `Assessment` record is defined with **every field V1 will need** (profile, existing data, five domains, decision), plus a `version` number and a "last saved" date. Defining it all now means later tickets add screens without changing saved work.
+- One `Assessment` record is defined with **every field V1 will need**, plus a `version` number and a "last saved" date. Defining it all now means later tickets add screens without changing saved work. It includes:
+  - **profile** (the fields below);
+  - **indicators** (all the fields in Ticket 3, including sustainability domain, key indicator and "Target met?");
+  - **expenditure** rows (Ticket 3) and outcome data;
+  - the **five domains** (responses, evidence and notes);
+  - the **decision**.
+- All entered figures (targets, achievements, money) are stored **as text, exactly as typed**, so nothing can be calculated from them.
 - `framework.ts` holds the five domains and fifteen guided questions, copied word for word from BRIEF.md section 5.
 - A shape check (Zod) confirms the saved record is valid when the app loads it.
 - **Home:** *Start new assessment*, *Resume* (showing programme name and date last saved), and *Reset* (asks "Are you sure?" first).
 - Home shows a short notice: do not enter patient-level or confidential data. It also states the honest limits from SYSTEM_DESIGN.md section 5 (same browser profile, clearing browser data deletes the work).
-- **Profile page (F1)** fields, to confirm: programme name, owner/division, objectives, target population, intended outcomes, assessment date, assessment team.
+- **Profile page (F1)** fields (confirmed): programme name (for example PeKa Sihat), programme owner (division), implementing agency, objectives, target population, intended outcomes, period covered, assessment date, assessment team.
 - Every change is saved automatically. A small "Saved" indicator shows this.
 - If the saved record is damaged or browser storage is blocked, the app shows a plain message and does not crash or wipe anything silently.
-- Tests: save and load return the same record; a damaged record is caught.
+- Tests: save and load return the same record (including indicators and expenditure); a damaged record is caught; "Target met?" and sustainability domain only accept their listed values.
 
 **Out of scope:** Existing data, domain questions, demo data, draft files.
 
-**Data touched:** The whole `Assessment` record is created; only the **profile** part is filled in. Stored in the browser's local storage only.
+**Data touched:** The whole `Assessment` record is created; only the **profile** part is filled in. Indicators and expenditure start empty. Stored in the browser's local storage only.
 
 **Risk: Medium.** If the record shape is wrong, later tickets need rework. *Control:* Dr Hasanah reviews the field list before this ticket is built. A second risk is a "flash" or error because the server cannot see local storage. *Control:* the saved record is read only once the page is open in the browser.
 
@@ -86,29 +97,102 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 
 ---
 
-## Ticket 3: Existing programme data
+## Ticket 3: Existing programme data: indicators and expenditure
 
-**Outcome:** The team can record the programme's existing evidence (indicators, expenditure and outcome data) on the Profile step, without re-entering anything as new reporting.
+**Outcome:** The team can record the programme's existing evidence (indicators, expenditure and outcome data) on the Profile step, without re-entering anything as new reporting, and link each indicator to a sustainability domain.
 
 **Acceptance criteria**
-- **Indicators table:** add, edit and remove rows. Fields, to confirm: indicator name, period, target, achievement, data source, remarks.
-- **Expenditure table:** add, edit and remove rows. Fields, to confirm: period, allocation, expenditure, data source, remarks.
+- **Indicators table:** add, edit and remove rows. Fields (confirmed):
+  - code, indicator, **level** (GMEC "Peringkat", for example PeKa Sihat), GMEC dimension, type (*Indikator* / *Pelaporan*), frequency, target, achievement, period, source, remarks;
+  - **sustainability domain**: one of the five domains (or not yet chosen);
+  - **key indicator**: yes / no;
+  - **Target met?**: Yes / Partly / No / No data (or not yet chosen). Chosen by the assessment team; the app never works it out.
+- Target and achievement are **free text** (for example "95-110%"), shown exactly as entered.
+- **Target met?** is shown **per indicator only** on this page. Nothing is added up. "No data" is described on screen as an evidence gap, not poor performance.
+- **Expenditure table:** one row per year. Fields (confirmed): year, budget allocated, actual spending, of which OPEX, of which CAPEX, source, remarks. Figures are shown exactly as entered; nothing is calculated (no totals, differences or percentages).
 - **Outcome data:** a free-text box for available outcome evidence and its source.
-- Numbers are shown **exactly as entered**. The app does not calculate anything from them.
 - Removing a row asks first.
 - Everything is auto-saved and survives a refresh.
+- The tables are usable at tablet size (for example, one card per row on narrow screens).
+- Tests: indicator and expenditure rows save and load unchanged; text such as "95-110%" is kept exactly.
 
-**Out of scope:** Calculated percentages, charts, links to MOH systems, uploading spreadsheets, and any official GMEC indicator list or formula.
+**Out of scope:** CSV import (Ticket 4), calculated percentages or totals, charts, links to MOH systems, and any official GMEC indicator list or formula.
 
-**Data touched:** The **existing data** part of the record.
+**Data touched:** The **indicators**, **expenditure** and **outcome data** parts of the record.
 
-**Risk: Low.** *Watch for:* the tables being hard to use on a tablet. They are checked at tablet size.
+**Risk: Medium.** The indicator table has many fields and could be hard to use, especially on a tablet. *Control:* checked at tablet size; long fields such as remarks are folded away until needed. *Second risk:* "Target met?" could start to look like a score. *Control:* no totals or percentages anywhere; tests in Ticket 7.
 
-**How you'll check it:** Add two indicators and one expenditure row. Edit one, remove one. Refresh: everything is as you left it.
+**How you'll check it:** Add two made-up indicators (one key indicator, one with "No data") and two expenditure years. Edit one, remove one. Refresh: everything is as you left it. Check that nothing is added up.
 
 ---
 
-## Ticket 4: Assessment pages (five domains)
+## Ticket 4: Import indicators from a CSV file
+
+**Outcome:** The team can bring in an indicator list from a CSV file in the GMEC column layout instead of retyping it. The file is read on the computer only.
+
+**The GMEC CSV layout** (supplied by Dr Hasanah; headings and spellings only):
+
+| Column heading, in order | Goes into the indicator field |
+|---|---|
+| `DIMENSI` | GMEC dimension |
+| `PERINGKAT` | level |
+| `CODE` | code |
+| `INDIKATOR/PELAPORAN` | indicator |
+| `FREKUENSI PELAPORAN` | frequency |
+| `JENIS PEMANTAUAN` | type: "Indikator" or "Pelaporan" |
+| `SASARAN` | target (text, exactly as written) |
+
+The other indicator fields (achievement, period, source, remarks, key indicator, "Target met?") are not in the file and start empty for the team to fill in.
+
+**Suggested sustainability domain, from `DIMENSI`:**
+
+| GMEC dimension | Suggested domain |
+|---|---|
+| 1. Kewangan | Financial Sustainability |
+| 2. Operasi Dalaman | Service Delivery and Capacity |
+| 3. Tatakelola | Institutional and Stakeholder Support |
+| 4. Pelanggan | No suggestion (the team chooses) |
+| 5. Inovasi & Pembelajaran | No suggestion (the team chooses) |
+| 6. Kapasiti Organisasi | Service Delivery and Capacity |
+
+**Matching rule:** level and dimension values match with or without the leading number (for example "2. "), extra spaces or capitals.
+
+**Acceptance criteria**
+- *Import indicators from CSV* on the Profile step reads a chosen file **in the browser only**. Nothing is uploaded.
+- Before anything changes, the file is checked (like the draft file in Ticket 10):
+  - 1 MB or smaller, and no more than a set number of rows (proposed: 500);
+  - readable text in CSV form. Excel's **"CSV UTF-8"** format is expected (with or without the "BOM" mark Excel adds). If the text looks garbled (for example the file was saved in another CSV format), a plain message asks the user to save it again as "CSV UTF-8";
+  - the heading row matches the seven GMEC column headings above, in order. **Extra empty columns on the right are ignored**;
+  - in the rows that are kept, `JENIS PEMANTAUAN` is "Indikator" or "Pelaporan" (capitals and spaces ignored);
+  - each row passes a shape check (Zod), with sensible text-length limits.
+- If a check fails, a plain message explains why (for example "Row 12: the indicator name is missing"), and the current work is untouched.
+- If the file passes, the app shows how many indicators were found and asks before **replacing** the current indicator list.
+- **PeKa Sihat only:** only rows whose level (`PERINGKAT`) is **PeKa Sihat or PeKa B40** (its former name) are kept, with or without the leading number (the current GMEC file writes "2. PeKa B40"), extra spaces or capitals. Every other row, including company-level ("Syarikat") rows and other programmes such as SPM, HSOP or SPIKPA, is left out and not checked further. There is no choice to make. If the file has no PeKa Sihat rows, a plain message says so and nothing changes.
+- **Indicator codes do not have to be unique.** Rows with the same code are all kept.
+- The confirmation shows, for example: "24 PeKa Sihat indicators found. 31 rows for other levels were left out."
+- Each indicator's **sustainability domain is suggested** from its GMEC dimension and marked "suggested". The team can change it. An unknown dimension leaves the domain blank and flagged "choose a domain".
+- **Target met?** is not imported; the team chooses it (it starts as "not yet chosen").
+- The file is treated as data only: never run, never shown as raw HTML.
+- Automated tests (house rule 7), using **made-up CSV files only**:
+  - Main path: a valid file is accepted and every field is kept exactly.
+  - Wrong headings, too large, too many rows, not CSV, and a bad row are each rejected with a clear message.
+  - Domain suggestions follow the agreed list; an unknown dimension gives no suggestion.
+  - Rows for "2. PeKa B40", "PeKa B40", "PeKa Sihat" and spelling variants (spaces, capitals, with or without the number) are kept; "Syarikat" and other programmes are never imported; a file with no PeKa Sihat rows is rejected with a clear message.
+  - Each of the six GMEC dimensions gives the agreed suggestion (or none), with or without its number.
+  - Repeated codes are accepted; extra empty columns on the right are ignored; an "Indikator" or "Pelaporan" value is required in kept rows.
+  - A file that is not valid UTF-8 (garbled text) is rejected with the "save as CSV UTF-8" message.
+
+**Out of scope:** Excel (.xlsx) files (save as CSV first), other programmes and company-level ("Syarikat") indicators, merging with or updating an existing list row by row, importing expenditure, exporting to CSV, and storing the GMEC file anywhere.
+
+**Data touched:** The **indicators** part of the record is **replaced**, only after the user confirms.
+
+**Risk: High.** The file comes from outside and could be damaged, very large or deliberately harmful; and the real GMEC file is internal. *Control:* the checks above, data-only handling, a test for each failure, the different-AI-model review, made-up test files only, and a repository rule that blocks CSV and Excel files from being committed (except made-up test files).
+
+**How you'll check it:** Import the made-up sample CSV, which mixes "2. PeKa B40", another programme and "Syarikat" rows. Only the PeKa Sihat indicators appear, with suggested domains; the other rows are reported as left out. Change one domain. Try a photo or a text file: a clear message appears and nothing changes. If you wish, try your real GMEC file on the preview: it stays in your browser and is not uploaded.
+
+---
+
+## Ticket 5: Assessment pages (five domains)
 
 **Outcome:** The team can work through all five domains, one page each, answering the guided questions and recording evidence, findings and gaps.
 
@@ -116,28 +200,30 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 - `/assessment/1` to `/assessment/5` are built from `framework.ts`, so changing a question in that one file changes the app.
 - For each question: one response from the five options in BRIEF.md (or left unanswered), plus *supporting evidence*, *interpretation* and *remarks*.
 - For each domain: *implementation challenges* and *evidence gaps / missing information*.
+- Each domain page shows the **indicators linked to that domain** as supporting evidence (read-only here; edited on the Profile step): code, indicator, target, achievement, period, source, "Target met?", with key indicators marked. Indicators with "No data" are shown as evidence gaps, not poor performance.
 - *Previous* and *Next* buttons move between domains. Nothing typed is lost when moving back and forth.
 - The step bar shows each domain's progress as "x of 3 questions answered": a progress count, labelled as a count.
 - A page number outside 1–5 shows a friendly "Page not found".
 
-**Out of scope:** Summary, any grouping or count across domains, adding or editing questions in the app, file attachments.
+**Out of scope:** Summary, any grouping or count across domains, adding or editing questions in the app, editing indicators on this page, file attachments.
 
-**Data touched:** The **domains** part of the record.
+**Data touched:** The **domains** part of the record. **Reads** the indicators.
 
 **Risk: Medium.** The pages hold a lot of text, so they could feel long or lose typing. *Control:* auto-save after each change, and check typing and navigation at tablet size.
 
-**How you'll check it:** Answer two questions in Domain 1 with notes. Go to Domain 3, then back to Domain 1: everything is there. Refresh: still there.
+**How you'll check it:** Answer two questions in Domain 1 with notes. Go to Domain 3, then back to Domain 1: everything is there. Refresh: still there. Check that an indicator linked to Domain 1 appears on the Domain 1 page only.
 
 ---
 
-## Ticket 5: PeKa B40 demo data
+## Ticket 6: PeKa Sihat demo data
 
-**Outcome:** One click loads a complete, clearly made-up PeKa B40 example, for demonstrations, training and testing the next tickets.
+**Outcome:** One click loads a complete, clearly made-up PeKa Sihat example, for demonstrations, training and testing the next tickets.
 
 **Acceptance criteria**
-- Home has *Load PeKa B40 demo*. If there is current work, it asks before replacing it.
-- The demo fills the profile, existing data, all five domains and a sample decision. Between them, the responses use **all five response options** and leave at least one question unanswered, so the summary can be tested properly.
-- Figures are **round and made up**, not taken from the GMEC report or any internal document.
+- Home has *Load PeKa Sihat demo*. If there is current work, it asks before replacing it.
+- The demo fills the profile, indicators, expenditure, outcome data, all five domains and a sample decision. Between them, the responses use **all five response options** and leave at least one question unanswered, so the summary can be tested properly.
+- Demo **indicators are made up** (for example codes like "DEMO-01"), all at level "PeKa Sihat", cover every domain, include key and non-key indicators, and use all four "Target met?" values, including "No data".
+- Figures are **round and made up**, not taken from the GMEC report, the GMEC indicator file or any internal document.
 - The illustrative label is shown prominently while demo data is loaded.
 - A test confirms the demo record passes the shape check.
 
@@ -147,11 +233,11 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 
 **Risk: Medium.** The figures could be mistaken for official numbers, or look close to real GMEC figures. *Control:* round invented numbers, a clear label, and Dr Hasanah reviews the demo text before merging and again before the panel presentation.
 
-**How you'll check it:** Load the demo. Look through every page. Confirm nothing resembles real GMEC working figures.
+**How you'll check it:** Load the demo. Look through every page. Confirm no indicator or figure resembles the real GMEC list or working figures.
 
 ---
 
-## Ticket 6: Summary rules and Summary page
+## Ticket 7: Summary rules and Summary page
 
 **Outcome:** The Summary page brings the five domains together into strengths, areas for attention, concerns, evidence gaps, not applicable and incomplete items, **with no score of any kind**.
 
@@ -165,6 +251,8 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
   - Not answered → **Incomplete**
 - Each item shows the question and the evidence and notes behind it. Each domain's challenges and evidence-gap notes are listed too.
 - Counts are shown **per domain only**, labelled "Number of questions". There is **no total, average, percentage, score, rating, ranking or overall label** across domains.
+- **Indicator results:** for each domain, the number of linked indicators for each "Target met?" value (Yes / Partly / No / No data / not yet chosen), labelled "Number of indicators". Key indicators are listed by name with their result. There is **no total or percentage across indicators** and no combined figure across domains.
+- Indicators with "No data" are listed under the domain's **evidence gaps**.
 - Evidence gaps carry the wording: "An evidence gap is a finding, not a sign of poor performance."
 - Colours and layout do not suggest a grade (no traffic-light rating).
 - Automated tests (house rule 7):
@@ -172,6 +260,7 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
   - "Insufficient evidence" goes to evidence gaps, never to concerns.
   - An empty assessment shows everything as incomplete, without errors.
   - The summary output contains no total, average or score field.
+  - Indicator counts are per domain only; "No data" goes to evidence gaps; there is no total or percentage across indicators.
 
 **Out of scope:** Scores or rankings, charts, AI-written analysis, the app suggesting a decision.
 
@@ -183,7 +272,7 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 
 ---
 
-## Ticket 7: Decision and recommendations
+## Ticket 8: Decision and recommendations
 
 **Outcome:** The team can record a **proposed** management decision, with its justification, recommendations and next steps.
 
@@ -191,7 +280,7 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 - Choose one option: **Continue, Improve, Redesign, Scale, Stop**, each with a one-line plain description.
 - Fields: *justification*, *recommendations* (list), and *next steps* (list). Each next step has, to confirm: action, responsible party, timeframe.
 - A visible note: "This is a proposed recommendation. It does not replace professional judgement or authorised management decisions."
-- A short reminder of the summary (for example, number of evidence gaps per domain, labelled as counts) is shown for reference.
+- A short reminder of the summary (for example, number of evidence gaps per domain, including indicators with "No data", labelled as counts) is shown for reference.
 - Everything is auto-saved.
 
 **Out of scope:** The app suggesting or choosing an option, tracking actions to completion, reminders, approval workflows.
@@ -204,16 +293,16 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 
 ---
 
-## Ticket 8: Print-friendly report
+## Ticket 9: Print-friendly report
 
 **Outcome:** One clear report of the whole assessment that can be printed or saved as PDF from the browser.
 
 **Acceptance criteria**
-- `/report` shows the profile, existing data, each domain's responses and notes, the summary, and the proposed decision with next steps.
+- `/report` shows the profile, the indicators (grouped by sustainability domain, key indicators marked, all values exactly as entered), the expenditure table, outcome data, each domain's responses and notes, the summary, and the proposed decision with next steps.
 - A *Print / Save as PDF* button opens the browser's print window.
 - When printed, the step bar and buttons are hidden, sections do not break awkwardly, and long text is not cut off.
 - The report shows the date it was produced, the illustrative label (when demo data is loaded), and the "proposed recommendation" note.
-- **No score, total, rating or ranking** appears in the report.
+- **No score, total, rating or ranking** appears in the report, including no totals of expenditure and no percentage of targets met.
 - Checked in Chrome and Edge.
 
 **Out of scope:** PDFs made on the server, MOH logos or official letterhead, emailing from the app.
@@ -226,12 +315,12 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 
 ---
 
-## Ticket 9: Draft file: download and open
+## Ticket 10: Draft file: download and open
 
 **Outcome:** The team can download an assessment as a draft file, open it again later or on another computer, and get every input back.
 
 **Acceptance criteria**
-- *Download draft* on Home saves a `.json` file named, for example, `MWM-draft-PeKa-B40-2027-01-15.json`.
+- *Download draft* on Home saves a `.json` file named, for example, `MWM-draft-PeKa-Sihat-2027-01-15.json`.
 - *Open draft* on Home reads a chosen file **on the computer only**. Nothing is uploaded.
 - Before opening, the file is checked:
   - It must be 1 MB or smaller.
@@ -242,7 +331,7 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 - If the file passes, the app shows the programme name and date last saved and asks before replacing the current draft.
 - The file is treated as data only: never run, never shown as raw HTML.
 - Automated tests (house rule 7):
-  - Main path: a valid file is accepted.
+  - Main path: a valid file is accepted, with indicators and expenditure restored exactly.
   - Wrong shape, file too large, not JSON, and newer version are each rejected.
 
 **Out of scope:** Passwords or encryption (decided in SYSTEM_DESIGN.md), merging two drafts, sending files from the app, cloud storage.
@@ -255,7 +344,7 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 
 ---
 
-## Ticket 10: Polish and full check
+## Ticket 11: Polish and full check
 
 **Outcome:** The full app is checked end to end against the brief and is ready for the team.
 
@@ -277,7 +366,7 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 
 ---
 
-## Ticket 11: Go live
+## Ticket 12: Go live
 
 **Outcome:** The live link (measuringwhatmattersv1.vercel.app) shows the real V1 app instead of the prototype.
 
