@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { AssessmentProvider } from "@/components/AssessmentProvider";
+import { SaveStatus } from "@/components/SaveStatus";
 import { StepBar } from "@/components/StepBar";
 import { ILLUSTRATIVE_LABEL } from "@/lib/steps";
 import "./globals.css";
@@ -43,7 +45,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {ILLUSTRATIVE_LABEL}
         </p>
         <StepBar />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+        <AssessmentProvider>
+          <div className="mx-auto w-full max-w-5xl px-4 pt-3">
+            <SaveStatus />
+          </div>
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 pb-8 pt-4">
+            {children}
+          </main>
+        </AssessmentProvider>
       </body>
     </html>
   );
