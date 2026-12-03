@@ -4,6 +4,7 @@ import Link from "next/link";
 import { LONG_TEXT_MAX, SHORT_TEXT_MAX } from "@/lib/assessment";
 import { PROFILE_FIELDS } from "@/lib/profileFields";
 import { useAssessment } from "./AssessmentProvider";
+import { ExistingData } from "./ExistingData";
 
 const inputClass =
   "mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 " +
@@ -74,10 +75,7 @@ export function ProfileForm() {
         </div>
       </fieldset>
 
-      <section className="rounded-md border border-dashed border-slate-300 p-4 sm:p-6">
-        <h2 className="text-lg font-semibold text-slate-900">Existing programme data</h2>
-        <p className="mt-2 text-slate-600">Coming soon.</p>
-      </section>
+      <ExistingData locked={locked} />
     </div>
   );
 }
