@@ -10,3 +10,14 @@ export const STEPS = [
 export const DOMAIN_NUMBERS = [1, 2, 3, 4, 5] as const;
 
 export const ILLUSTRATIVE_LABEL = "Illustrative, not official MOH data";
+
+export type DomainNumber = (typeof DOMAIN_NUMBERS)[number];
+
+/**
+ * Turns the text in the address (/assessment/<text>) into a domain number.
+ * Only exactly "1", "2", "3", "4" or "5" is accepted. Anything else,
+ * such as "01", "1.0", "1e0" or "0x1", gives null (Page not found).
+ */
+export function parseDomainParam(text: string): DomainNumber | null {
+  return DOMAIN_NUMBERS.find((d) => String(d) === text) ?? null;
+}

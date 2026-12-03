@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Placeholder } from "@/components/Placeholder";
-import { DOMAIN_NUMBERS } from "@/lib/steps";
+import { DOMAIN_NUMBERS, parseDomainParam } from "@/lib/steps";
 
 export default async function AssessmentPage({
   params,
 }: PageProps<"/assessment/[domain]">) {
   const { domain } = await params;
-  const n = Number(domain);
-  if (!DOMAIN_NUMBERS.includes(n as (typeof DOMAIN_NUMBERS)[number])) notFound();
+  const n = parseDomainParam(domain);
+  if (n === null) notFound();
 
   return (
     <Placeholder title={`Step 2: Sustainability assessment, domain ${n} of 5`}>
