@@ -1,21 +1,24 @@
 /**
  * The Content Security Policy (CSP) for the app.
  *
- * It tells the browser: this app may only load things from, and send
- * things to, its own website ('self'). No outside addresses, analytics,
- * fonts or scripts. See SYSTEM_DESIGN.md section 5.
+ * It tells the browser: this app may only load things from, and connect
+ * to, its own website ('self'). No outside addresses, analytics, fonts,
+ * scripts or frames. See SYSTEM_DESIGN.md section 5.
  *
- * Scripts and styles must carry a fresh random "nonce" (a one-time
- * password) that changes on every page visit, so injected code cannot run.
+ * Inline scripts and styles must carry a nonce: a random security token
+ * made fresh for each page (HTML document) the server sends. Next.js adds
+ * it to its own scripts, so code injected into the page cannot run.
  */
 export function buildCsp(nonce: string, isDev: boolean): string {
   const directives = [
     // Anything not listed below: own website only.
     "default-src 'self'",
-    // Scripts: own website, and only if they carry this visit's nonce.
+    // Scripts: files from the app's own website, or inline scripts with
+    // this page's nonce. No 'strict-dynamic', so a trusted script cannot
+    // pull in scripts from other websites.
     // 'unsafe-eval' is added in local development only (React debugging needs it).
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
-    // Styles: own website, and inline styles only with this visit's nonce.
+    `script-src 'self' 'nonce-${nonce}'${isDev ? " 'unsafe-eval'" : ""}`,
+    // Styles: own website, and inline styles only with this page's nonce.
     // Local development allows inline styles so hot reloading works.
     `style-src 'self' ${isDev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
     // Where the app may send or fetch data: own website only.
@@ -24,16 +27,23 @@ export function buildCsp(nonce: string, isDev: boolean): string {
     "img-src 'self' blob: data:",
     // Fonts: own website only (no Google Fonts or other outside fonts).
     "font-src 'self'",
+    // Audio/video, background workers and the app manifest: own website only.
+    "media-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
     // No plug-ins (Flash, Java and the like).
     "object-src 'none'",
-    // Stops injected code from changing where links point.
-    "base-uri 'self'",
-    // Forms may only submit to the app itself.
-    "form-action 'self'",
-    // No other website may show this app inside a frame.
+    // No frames inside the app, and no website may frame the app.
+    "frame-src 'none'",
     "frame-ancestors 'none'",
-    // Always use the secure (https) version of any address.
-    "upgrade-insecure-requests",
+    // Injected code cannot change where relative links point.
+    "base-uri 'none'",
+    // Forms may not submit anywhere, not even to the app's own server.
+    // Assessment forms in later tickets save inside the browser only.
+    "form-action 'none'",
+    // Live site: always use the secure (https) version of any address.
+    // Not used in local development, which runs on plain http.
+    ...(isDev ? [] : ["upgrade-insecure-requests"]),
   ];
   return directives.join("; ");
 }

@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // Build every page fresh on each visit, so each one gets its own
-  // security nonce (see proxy.ts and lib/csp.ts).
+  // Build every page fresh on each request, so each page gets its own
+  // security token (nonce). See proxy.ts and lib/csp.ts.
   await connection();
 
   return (

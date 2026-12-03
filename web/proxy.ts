@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { buildCsp } from "./lib/csp";
 
 /**
- * Runs before every page is sent. It makes a fresh random nonce for this
- * visit and attaches the Content Security Policy header. It does not read,
- * receive or store any assessment data.
+ * Runs before each page (HTML document) is sent. It makes a fresh random
+ * security token (nonce) for that page and attaches the Content Security
+ * Policy header. It does not read, receive, log or store any request body
+ * or assessment data.
  */
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
@@ -21,14 +22,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    // Every page, except built files and the icon, which don't need the header.
-    {
-      source: "/((?!_next/static|_next/image|favicon.ico).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
-  ],
+  // Every request, including prefetches, except the app's built files and
+  // icon (fixed files that contain no page). No exceptions by header.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
