@@ -21,8 +21,6 @@ export type ReadResult =
   | { kind: "unsupported"; version: number }
   | { kind: "unavailable" };
 
-export type WriteResult = { ok: true } | { ok: false; reason: "full" | "unavailable" };
-
 /** Checks saved text. Never repairs or guesses: anything wrong is reported. */
 export function parseSaved(raw: string | null): ReadResult {
   if (raw === null) return { kind: "empty" };
@@ -41,17 +39,28 @@ export function parseSaved(raw: string | null): ReadResult {
 }
 
 export function readSaved(storage: StorageLike): ReadResult {
+  const raw = readRaw(storage);
+  return raw === undefined ? { kind: "unavailable" } : parseSaved(raw);
+}
+
+/** The saved text exactly as stored, null if nothing is saved, or undefined if it cannot be read. */
+export function readRaw(storage: StorageLike): string | null | undefined {
   try {
-    return parseSaved(storage.getItem(STORAGE_KEY));
+    return storage.getItem(STORAGE_KEY);
   } catch {
-    return { kind: "unavailable" };
+    return undefined;
   }
 }
 
-export function writeSaved(storage: StorageLike, record: Assessment): WriteResult {
+/** Writes the record and returns the exact text written. */
+export function writeSaved(
+  storage: StorageLike,
+  record: Assessment,
+): { ok: true; raw: string } | { ok: false; reason: "full" | "unavailable" } {
+  const raw = JSON.stringify(record);
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(record));
-    return { ok: true };
+    storage.setItem(STORAGE_KEY, raw);
+    return { ok: true, raw };
   } catch (e) {
     const name = (e as { name?: string } | null)?.name ?? "";
     return { ok: false, reason: /quota/i.test(name) ? "full" : "unavailable" };
@@ -67,16 +76,30 @@ export function removeSaved(storage: StorageLike): boolean {
   }
 }
 
-/** The browser's local storage, or null if it is blocked or missing. */
+/**
+ * The browser's local storage if it can be READ, otherwise null.
+ * Whether it can also be written is checked separately (isWritable),
+ * so a full storage never stops a saved assessment being opened.
+ */
 export function getBrowserStorage(): StorageLike | null {
   if (typeof window === "undefined") return null;
   try {
     const s = window.localStorage;
-    const probe = "mwm.storage-check";
-    s.setItem(probe, "1");
-    s.removeItem(probe);
+    s.getItem(STORAGE_KEY);
     return s;
   } catch {
     return null;
+  }
+}
+
+/** True if a small test value can be written and removed. */
+export function isWritable(storage: StorageLike): boolean {
+  const probe = "mwm.storage-check";
+  try {
+    storage.setItem(probe, "1");
+    storage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
   }
 }

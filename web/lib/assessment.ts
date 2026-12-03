@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOMAINS, RESPONSE_OPTIONS } from "./framework";
+import { DOMAINS, RESPONSE_IDS } from "./framework";
 
 /**
  * The one saved Assessment record (ARCHITECTURE.md section 3).
@@ -15,7 +15,10 @@ import { DOMAINS, RESPONSE_OPTIONS } from "./framework";
  * - A missing field makes the record invalid; it is never guessed.
  * - There are no scores, weights, totals, ratings or rankings.
  * - `version` changes whenever this shape changes, so older saves can
- *   be upgraded safely and newer ones are not misread.
+ *   be upgraded safely and other formats are not misread.
+ * - `assessmentId` is unique to each assessment (made by Start new) and
+ *   `saveId` is unique to each save. Together they tell exactly which
+ *   assessment, and which saved version of it, a tab is looking at.
  */
 export const SCHEMA_VERSION = 1;
 
@@ -26,7 +29,21 @@ export const LONG_TEXT_MAX = 20_000;
 const shortText = z.string().max(SHORT_TEXT_MAX);
 const longText = z.string().max(LONG_TEXT_MAX);
 const rowId = z.string().min(1).max(100);
-const isoDateTime = z.string().max(40);
+const uniqueId = z.string().min(8).max(100);
+/** A full date and time in UTC, as written by Date.toISOString(). */
+const isoDateTime = z.iso.datetime();
+
+/** "" (not entered) or a real calendar date written YYYY-MM-DD. */
+export function isCalendarDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
+}
+const optionalDate = z.string().refine((v) => v === "" || isCalendarDate(v), {
+  message: "Must be blank or a real date (YYYY-MM-DD)",
+});
 
 export const DomainNumberSchema = z.union([
   z.literal(1),
@@ -48,9 +65,7 @@ const TargetMetSchema = z.enum(["yes", "partly", "no", "no_data"]);
 /** GMEC "JENIS PEMANTAUAN". null = not yet chosen. */
 const IndicatorTypeSchema = z.enum(["Indikator", "Pelaporan"]);
 
-const ResponseSchema = z.enum(
-  RESPONSE_OPTIONS.map((o) => o.id) as [string, ...string[]],
-);
+const ResponseSchema = z.enum(RESPONSE_IDS);
 
 export const ProfileSchema = z.strictObject({
   programmeName: shortText,
@@ -60,7 +75,7 @@ export const ProfileSchema = z.strictObject({
   targetPopulation: longText,
   intendedOutcomes: longText,
   periodCovered: shortText,
-  assessmentDate: shortText, // "" or a date as YYYY-MM-DD
+  assessmentDate: optionalDate,
   assessmentTeam: longText,
 });
 
@@ -137,8 +152,10 @@ export const DecisionSchema = z.strictObject({
 
 export const AssessmentSchema = z.strictObject({
   version: z.literal(SCHEMA_VERSION),
-  /** Goes up by one on every save; used to spot changes from another tab. */
-  revision: z.number().int().min(0),
+  /** Unique to this assessment. A new assessment always gets a new one. */
+  assessmentId: uniqueId,
+  /** Unique to each save, so two different saves never look the same. */
+  saveId: uniqueId,
   createdAt: isoDateTime,
   lastSavedAt: isoDateTime.nullable(),
   /** True when the record holds the made-up demo (shows the label prominently). */
@@ -157,8 +174,13 @@ export type Profile = z.infer<typeof ProfileSchema>;
 export type Indicator = z.infer<typeof IndicatorSchema>;
 export type Expenditure = z.infer<typeof ExpenditureSchema>;
 
+/** Makes a new unique id (random, made in the browser). */
+export function newId(): string {
+  return crypto.randomUUID();
+}
+
 /** A brand-new, empty assessment: every text blank, every choice null. */
-export function createEmptyAssessment(now: Date): Assessment {
+export function createEmptyAssessment(now: Date, makeId: () => string = newId): Assessment {
   const domains = Object.fromEntries(
     DOMAINS.map((d) => [
       String(d.number),
@@ -176,7 +198,8 @@ export function createEmptyAssessment(now: Date): Assessment {
   );
   return {
     version: SCHEMA_VERSION,
-    revision: 0,
+    assessmentId: makeId(),
+    saveId: makeId(),
     createdAt: now.toISOString(),
     lastSavedAt: null,
     isDemo: false,

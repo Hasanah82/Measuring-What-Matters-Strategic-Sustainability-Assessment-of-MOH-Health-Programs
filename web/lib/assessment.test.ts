@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AssessmentSchema, SCHEMA_VERSION, createEmptyAssessment, type Assessment } from "./assessment";
+import { AssessmentSchema, SCHEMA_VERSION, createEmptyAssessment, isCalendarDate, type Assessment } from "./assessment";
 
 const NOW = new Date("2026-12-03T09:00:00.000Z");
 
@@ -96,6 +96,44 @@ describe("choices accept only their listed values, or empty (not yet chosen)", (
     a.domains["1"].answers["1.1"].response = "not_applicable";
     expect(AssessmentSchema.safeParse(a).success).toBe(true);
     a.domains["1"].answers["1.1"].response = "good";
+    expect(AssessmentSchema.safeParse(a).success).toBe(false);
+  });
+});
+
+describe("identity", () => {
+  it("gives every new assessment its own assessment id and save id", () => {
+    const a = createEmptyAssessment(NOW);
+    const b = createEmptyAssessment(NOW);
+    expect(a.assessmentId).not.toBe(b.assessmentId);
+    expect(a.saveId).not.toBe(b.saveId);
+    expect(a.assessmentId).not.toBe(a.saveId);
+  });
+});
+
+describe("dates and timestamps", () => {
+  it.each(["", "2026-12-03", "2024-02-29"])("accepts the assessment date %j", (d) => {
+    const a = createEmptyAssessment(NOW);
+    a.profile.assessmentDate = d;
+    expect(AssessmentSchema.safeParse(a).success).toBe(true);
+  });
+
+  it.each(["2026-02-30", "2025-02-29", "2026-13-01", "03/12/2026", "2026-12-3", "yesterday"])(
+    "rejects the assessment date %j",
+    (d) => {
+      const a = createEmptyAssessment(NOW);
+      a.profile.assessmentDate = d;
+      expect(AssessmentSchema.safeParse(a).success).toBe(false);
+    },
+  );
+
+  it("checks real calendar dates", () => {
+    expect(isCalendarDate("2024-02-29")).toBe(true);
+    expect(isCalendarDate("2023-02-29")).toBe(false);
+  });
+
+  it.each(["not a date", "2026-12-03", ""])("rejects the saved timestamp %j", (t) => {
+    const a = createEmptyAssessment(NOW) as unknown as Record<string, unknown>;
+    a.lastSavedAt = t;
     expect(AssessmentSchema.safeParse(a).success).toBe(false);
   });
 });

@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
-/** An "Are you sure?" box shown on the page before anything is replaced or deleted. */
+/**
+ * An "Are you sure?" box shown on the page before anything is replaced,
+ * deleted or discarded. Escape cancels. When it closes, focus goes back
+ * to the button that opened it.
+ */
 export function Confirm({
   title,
   children,
@@ -17,17 +21,32 @@ export function Confirm({
   onCancel: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  const id = useId();
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    heading.current?.focus();
+    return () => {
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, []);
+
   return (
     <div
       role="alertdialog"
-      aria-labelledby="confirm-title"
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-desc`}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onCancel();
+      }}
       className="mt-4 rounded-md border-2 border-red-300 bg-red-50 p-4 text-slate-900"
     >
-      <h3 id="confirm-title" ref={heading} tabIndex={-1} className="font-semibold">
+      <h3 id={`${id}-title`} ref={heading} tabIndex={-1} className="font-semibold">
         {title}
       </h3>
-      <div className="mt-1 text-sm">{children}</div>
+      <div id={`${id}-desc`} className="mt-1 text-sm">
+        {children}
+      </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"

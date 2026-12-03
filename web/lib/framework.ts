@@ -58,13 +58,21 @@ export const DOMAINS = [
  * is shown. An unanswered question is saved as null, never as one of
  * these. There is no number or weight attached to any option.
  */
-export const RESPONSE_OPTIONS = [
+export const RESPONSE_IDS = [
+  "supported",
+  "partial",
+  "not_supported",
+  "insufficient",
+  "not_applicable",
+] as const;
+
+export type ResponseId = (typeof RESPONSE_IDS)[number];
+
+export const RESPONSE_OPTIONS: readonly { id: ResponseId; label: string }[] = [
   { id: "supported", label: "Supported by evidence" },
   { id: "partial", label: "Partially supported" },
   { id: "not_supported", label: "Not supported by evidence" },
   { id: "insufficient", label: "Insufficient evidence" },
   { id: "not_applicable", label: "Not applicable" },
-] as const;
-
-export type ResponseId = (typeof RESPONSE_OPTIONS)[number]["id"];
+];
 export type QuestionId = (typeof DOMAINS)[number]["questions"][number]["id"];
