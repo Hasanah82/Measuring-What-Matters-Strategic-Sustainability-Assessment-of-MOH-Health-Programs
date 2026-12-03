@@ -16,9 +16,9 @@ How the app in [BRIEF.md](./BRIEF.md) is built. One page, by design. If this fil
 
 | Page | Purpose | Brief |
 |---|---|---|
-| `/` Home | Start new, resume saved, load PeKa B40 demo, reset; **download draft / open draft** | F7, F9 |
-| `/profile` | Step 1: programme profile and existing data (indicators, targets, achievements, expenditure, outcome data) | F1, F2 |
-| `/assessment/[1-5]` | Step 2: one page per domain; 3 guided questions, a response, evidence, interpretation, remarks; domain challenges and evidence gaps | F3, F4 |
+| `/` Home | Start new, resume saved, load PeKa Sihat demo, reset; **download draft / open draft** | F7, F9 |
+| `/profile` | Step 1: programme profile and existing data (indicators with their sustainability domain and "Target met?", expenditure per year, outcome data); **import indicators from a CSV file** | F1, F2, F10 |
+| `/assessment/[1-5]` | Step 2: one page per domain; 3 guided questions, a response, evidence, interpretation, remarks; domain challenges and evidence gaps; the indicators linked to that domain, shown as evidence | F3, F4 |
 | `/summary` | Step 3: strengths, concerns, evidence gaps, unanswered questions | F5 |
 | `/decision` | Step 4: Continue / Improve / Redesign / Scale / Stop, justification, recommendations, next steps | F6 |
 | `/report` | Print-friendly report → Print or Save as PDF | F8 |
@@ -27,7 +27,9 @@ A step bar on every page allows moving back and forth without losing inputs.
 
 ## 3. Data (one saved record)
 
-One `Assessment` record, saved automatically after each change: **profile**, **existing data**, **5 domains** (responses with evidence and notes), and **decision**. It includes a `version` number so later versions can upgrade old saves safely.
+One `Assessment` record, saved automatically after each change: **profile**, **existing data** (indicators, expenditure per year, outcome data), **5 domains** (responses with evidence and notes), and **decision**. It includes a `version` number so later versions can upgrade old saves safely. Entered figures (targets, achievements, money) are kept as text, exactly as typed, so nothing is calculated from them.
+
+**Indicator file (F10):** an indicator list can be imported from a CSV file in the GMEC column layout. Like a draft file, it is read in the browser only, checked before anything changes, and treated as untrusted. **PeKa Sihat only:** only rows at the PeKa Sihat level ("Peringkat"; "PeKa Sihat" or its former name "PeKa B40") are kept; company-level ("Syarikat") rows and other programmes are never imported. Each indicator's sustainability domain is suggested from its GMEC dimension, and the team can change it.
 
 **Draft file (F9):** the same record can be downloaded as a small `.json` file and opened again. On opening, the app checks that the file is a valid assessment, shows the programme name and the date last saved, and asks before replacing the current draft. The file never leaves the user's computer unless they choose to send it.
 
@@ -46,6 +48,8 @@ The 5 domains and 15 questions live in **one settings file** (`framework.ts`), s
 
 Counts per domain may be shown for transparency. **No total, average, score, rating or ranking anywhere.**
 
+**Indicator results ("Target met?")** are chosen by the assessment team for each indicator: Yes / Partly / No / No data. They are shown per indicator, and per domain as counts labelled "Number of indicators". "No data" is listed as an **evidence gap** (a finding, not poor performance). They are **never** added up into a total, percentage or score, within or across domains.
+
 ## 5. Outside services
 
 | Service | Used for | When |
@@ -63,7 +67,7 @@ No keys or secrets are needed.
    - **Later version (planned, not V1):** the **programme owner becomes the primary user** and the M&E officer assists and reviews. This will need sign-in, roles and shared saving, which are out of scope for V1.
    - **What V1 does to prepare:** screen wording speaks to "the assessment team" rather than only "the M&E officer", and the single saved record (section 3) is easy to move to shared storage later.
 2. **Save and resume:** saved automatically on the same browser. The **draft file** is the backup, and the **PDF report** is the final copy. This is accepted for V1.
-3. **Demo data:** clearly made-up, rounded PeKa B40 figures, labelled *"Illustrative only, not official MOH data"*. Dr Hasanah will glance over them before the panel presentation.
+3. **Demo data:** clearly made-up, rounded PeKa Sihat figures, labelled *"Illustrative, not official MOH data"*. Demo indicators are made up; the internal GMEC indicator file is never used as demo data or committed to the repository. Dr Hasanah will glance over them before the panel presentation.
 
 ## 7. Definition of done (every ticket)
 

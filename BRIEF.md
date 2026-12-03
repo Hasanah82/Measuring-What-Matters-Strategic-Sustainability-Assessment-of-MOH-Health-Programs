@@ -19,8 +19,10 @@ Use a joint assessment approach, with the M&E officer operating the application 
 
 ## 3. Scope
 ### In Scope — Version 1
-- One demonstration programme: PeKa B40.
+- One demonstration programme: PeKa Sihat (formerly PeKa B40).
+- **One assessment covers one programme: PeKa Sihat.** V1 works with PeKa Sihat indicators only.
 - Programme profile and existing performance data input.
+- Existing indicators entered by hand, or imported from a CSV file in the GMEC column layout (read in the browser only, never uploaded).
 - Quantitative and qualitative assessment across five sustainability domains.
 - Guided questions, supporting evidence, findings and evidence gaps.
 - Consolidated assessment summary.
@@ -36,19 +38,30 @@ Use a joint assessment approach, with the M&E officer operating the application 
 - Patient-level or confidential data.
 - Automated AI-generated analysis.
 - Numerical sustainability scoring or programme ranking.
+- Adding up indicator results ("Target met?") into a total, percentage, rating or score.
+- Company-level indicators (GMEC level "Syarikat"). They are not part of a programme assessment.
+- Other programmes (for example SPM, HSOP, SPIKPA), and assessing more than one programme in a single assessment.
 - Multi-user collaboration.
 - Full-scale action tracking and management system.
 
 ## 4. Functionality
 - **F1. Programme Profile:** As an M&E officer, I want to enter programme information, objectives, target population and intended outcomes, so that the assessment has a clear context.
+  - Fields: programme name, programme owner (division), implementing agency, objectives, target population, intended outcomes, period covered, assessment date, assessment team.
 - **F2. Existing Programme Data:** As an M&E officer, I want to enter existing indicators, targets, achievements, expenditure and available outcome data, so that I can use existing evidence without duplicating reporting requirements.
+  - **Indicators**, one row each: code, indicator, level (GMEC "Peringkat", for example PeKa Sihat), GMEC dimension, type (Indikator / Pelaporan), frequency, target, achievement, period, source, remarks, sustainability domain (one of the five in section 5), key indicator (yes/no), and **Target met?** (Yes / Partly / No / No data).
+  - Targets and achievements are **text**, shown exactly as entered (for example "95-110%"). The app never calculates anything from them.
+  - **Target met?** is chosen by the assessment team for each indicator. It is never added up into a total, percentage, rating or score. "No data" is an evidence gap, not poor performance.
+  - **Expenditure**, one row per year: year, budget allocated, actual spending, of which OPEX, of which CAPEX, source, remarks. Figures are shown exactly as entered, with no calculations.
 - **F3. Guided Assessment:** As an M&E officer, I want to answer guided questions together with the programme owner, so that we can assess sustainability beyond conventional performance indicators.
+  - Each domain's page shows the indicators linked to that domain as supporting evidence.
 - **F4. Evidence and Gaps:** As an M&E officer, I want to document supporting evidence, findings, implementation challenges and missing information, so that sustainability concerns can be identified.
 - **F5. Summary:** As an M&E officer, I want to consolidate findings across all five domains, so that I can communicate strengths, concerns and evidence gaps clearly.
+  - Indicator results ("Target met?") are shown per indicator, and per domain as counts labelled as counts. There is no total, percentage or score across indicators or domains.
 - **F6. Decision Support:** As an M&E officer, I want to record proposed recommendations, justification and next steps, so that findings can inform management decisions. Options: Continue, Improve, Redesign, Scale, Stop. The application does not replace professional judgement or authorised management decisions.
 - **F7. Save and Resume:** As an M&E officer, I want to save and resume an assessment on the same browser, so that I do not lose progress.
 - **F8. Report:** As an M&E officer, I want to print or save a consolidated report as a PDF using the browser, so that findings can be shared with programme owners and decision-makers.
 - **F9. Draft File:** As an M&E officer, I want to download my assessment as a draft file and open it again later or on another computer, so that I can back up my work and share drafts with my M&E team. Only one person should work on the live draft at a time.
+- **F10. Indicator Import:** As an M&E officer, I want to import an indicator list from a CSV file in the GMEC column layout, so that I do not have to retype existing indicators. The file is read in the browser only and never uploaded, and it is checked like a draft file before anything changes. Only rows at the PeKa Sihat level (GMEC "Peringkat"; written "PeKa Sihat" or its former name "PeKa B40") are imported. All other rows, including company-level ("Syarikat") rows and other programmes, are left out. The app suggests each indicator's sustainability domain from its GMEC dimension; the assessment team can change it.
 
 ## 5. Sustainability Assessment Framework
 Use three provisional guided questions per domain.
@@ -107,10 +120,14 @@ Allow backwards and forwards navigation without losing inputs.
 - Design: Clean, professional, responsive and intuitive.
 - No external database or paid AI API required.
 
-Use illustrative, non-sensitive programme-level data only.
+Use illustrative, non-sensitive programme-level data only, labelled "Illustrative, not official MOH data".
+
+Internal GMEC files (for example the GMEC indicator list) are never committed to the repository and never used as demo data. Demo data and test files use made-up indicators only.
 
 ## 8. Acceptance Criteria
 - Users can enter and edit programme information and quantitative data.
+- Users can import an indicator list from a CSV file in the GMEC column layout; the file is checked in the browser and never uploaded.
+- Indicator results are shown per indicator and as per-domain counts only, with no total, percentage or score.
 - Users can complete all five sustainability domains and document evidence and gaps.
 - The application consolidates findings without generating a numerical sustainability score.
 - Users can record a proposed management decision and justification.

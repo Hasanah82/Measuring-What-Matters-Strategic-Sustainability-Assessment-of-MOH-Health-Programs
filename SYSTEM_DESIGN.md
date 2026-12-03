@@ -21,6 +21,7 @@ flowchart LR
       B[Browser: the app<br/>pages, summary rules, report]
       B <-->|auto-save| LS[(Local storage)]
       B <-->|download / open| DF[Draft file .json]
+      CSV[Indicator file .csv] -->|open| B
       B -->|print| PDF[PDF report]
     end
 ```
@@ -50,6 +51,7 @@ flowchart LR
 | 4 | Browser → Draft file | The `Assessment` record as a `.json` file, only when the officer clicks Download | Yes, **leaves only if the officer sends it** |
 | 5 | Draft file → Browser | An `Assessment` record from a file, **treated as untrusted** until checked | Yes |
 | 6 | Browser → PDF | The report, via the browser's print function | Yes, **as a document the officer controls** |
+| 7 | Indicator file → Browser | An indicator list from a CSV file in the GMEC column layout, **treated as untrusted** until checked | Yes, **read on the computer only, never uploaded** |
 
 There is **no arrow from the browser to the server carrying assessment data** in V1. Adding one is a Version 2 decision (section 11).
 
@@ -61,6 +63,7 @@ There is **no arrow from the browser to the server carrying assessment data** in
 | Save and resume the assessment | Yes (local storage) | No |
 | Summary rules (strengths, concerns, gaps; no scores) | Yes | No |
 | Check a draft file before opening it | Yes | No |
+| Check and read an indicator CSV file | Yes | No |
 | Produce the report and PDF | Yes (browser print) | No |
 | Receive, store or process assessment data | — | **No (not in V1)** |
 
@@ -73,7 +76,11 @@ The book's rule is *"nothing in the browser is a security control"*. That matter
 | No score, total, rating or ranking anywhere | Summary logic produces groupings and counts only; automated tests check this | Code + test |
 | Missing evidence is shown as a finding, not poor performance | Summary logic and screen wording | Code |
 | A draft file must be a valid assessment before it opens | Shape check with **Zod**, a version check, and a size limit (1 MB). The file is read as data only, never run | Code + test |
-| Ask before replacing current work | A confirmation step when opening a draft or loading the demo | Code |
+| An indicator CSV file must be valid before it is used | Size and row limits, the GMEC heading row, and a shape check with **Zod** on every row. Read as data only, never run, never uploaded | Code + test |
+| V1 covers PeKa Sihat only | On import, only PeKa Sihat rows (also written "PeKa B40") are kept; company-level ("Syarikat") rows and other programmes are never imported | Code + test |
+| Indicator results are never turned into a score | "Target met?" shown per indicator and as per-domain counts only; tests check there is no total or percentage | Code + test |
+| Internal GMEC files never enter the repository | `.gitignore` blocks CSV and Excel files (made-up test files excepted); demo data and tests use made-up indicators only | Setting + review |
+| Ask before replacing current work | A confirmation step when opening a draft, importing indicators or loading the demo | Code |
 | Assessment data never leaves the computer | A **Content Security Policy** header that lets the app contact **only its own website** (no outside addresses, analytics, outside fonts or outside scripts). **No V1 code sends assessment data to the server**, which is checked in code review | **Enforced setting** + review |
 | Server code receives no assessment data in V1 | V1 has **no API routes or server actions that accept assessment data**; code review checks every new server file | Review |
 | Any future server route is safe | Before it is added: an explicit access rule, input checked with Zod, generic error messages to users, and no secrets sent to the browser (book 4.4) | Checklist |
