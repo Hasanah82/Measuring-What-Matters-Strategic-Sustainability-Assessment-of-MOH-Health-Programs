@@ -75,6 +75,7 @@ try {
 
   await p.getByRole("button", { name: "Start new assessment" }).click();
   await p.waitForURL(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
   check("profile privacy reminder shown", await p.getByText("Use roles or designations rather than names").isVisible());
   check("assessment team asks for roles, not names", await p.getByText("Roles or designations, not personal names").isVisible());
   await p.getByLabel("Programme name").fill("PeKa Sihat");
@@ -127,6 +128,7 @@ try {
   await b.waitForFunction(() => document.querySelector("#profile-programmeOwner")?.value === "Written in the editing tab");
   check("read-only tab shows the editing tab's saves", true);
   await b.goto(base + "/");
+  await b.getByRole("heading", { name: "Saved assessment" }).waitFor();
   check("read-only tab offers View, not Start new or Reset",
     (await b.getByRole("link", { name: "View" }).isVisible()) && (await b.getByRole("button", { name: "Reset" }).count()) === 0);
   await p.getByLabel("Intended outcomes").fill("Typed just before closing");
