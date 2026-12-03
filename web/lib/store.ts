@@ -1,4 +1,4 @@
-import { AssessmentSchema, createEmptyAssessment, newId, type Assessment } from "./assessment";
+import { AssessmentSchema, createEmptyAssessment, newId, type Assessment, type Indicator } from "./assessment";
 import type { LockState } from "./editLock";
 import { parseSaved, readRaw, removeSaved, writeSaved, isWritable, type StorageLike } from "./storage";
 import { listUnsavedChanges, type UnsavedItem } from "./unsaved";
@@ -248,6 +248,29 @@ export class AssessmentStore {
     this.lastRaw = result.raw;
     this.lastSaved = record;
     this.set({ status: "ready", record, save: { kind: "saved", at: record.lastSavedAt! }, writable: true, unsupportedVersion: undefined });
+    return { ok: true };
+  }
+
+  /** Identifies the current indicator list exactly, for the import question. */
+  indicatorsToken(): string | null {
+    return this.snap.record ? JSON.stringify(this.snap.record.indicators) : null;
+  }
+
+  /**
+   * Replaces the whole indicator list (CSV import), and nothing else.
+   * `token` is indicatorsToken() from when the user was asked: if the
+   * list has changed since, or this tab cannot edit, nothing happens.
+   * The whole assessment is checked first; if anything fails, all
+   * existing data is kept.
+   */
+  replaceIndicators(next: Indicator[], token: string | null): ActionResult | { ok: false; reason: "invalid" } {
+    const record = this.snap.record;
+    if (!record || this.snap.status !== "ready" || !this.canEdit) return { ok: false, reason: "not-allowed" };
+    if (token === null || JSON.stringify(record.indicators) !== token) return { ok: false, reason: "changed" };
+    if (!AssessmentSchema.safeParse({ ...record, indicators: next }).success) return { ok: false, reason: "invalid" };
+    this.update((a) => {
+      a.indicators = structuredClone(next);
+    });
     return { ok: true };
   }
 

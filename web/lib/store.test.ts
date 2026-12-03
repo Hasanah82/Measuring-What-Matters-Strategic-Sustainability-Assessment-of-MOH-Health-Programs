@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEmptyAssessment, SCHEMA_VERSION } from "./assessment";
+import { createEmptyAssessment, SCHEMA_VERSION, type Indicator } from "./assessment";
 import type { LockState } from "./editLock";
 import { STORAGE_KEY, type StorageLike } from "./storage";
 import { AssessmentStore } from "./store";
@@ -483,3 +483,58 @@ describe("damaged and other-format records are kept, not deleted", () => {
     expect(storage.raw()).toBe(raw);
   });
 });
+
+describe("replacing the indicator list (CSV import)", () => {
+  const imported = (): Indicator[] => [
+    { id: "imp-1", code: "CTH-01", indicator: "Imported (made-up)", level: "2. PeKa B40", gmecDimension: "1. Kewangan", type: "Indikator" as const, frequency: "", target: "3%", achievement: "", period: "", source: "", remarks: "", domain: 2 as const, domainSuggested: true, keyIndicator: null, targetMet: null },
+  ];
+
+  function withData() {
+    const storage = new FakeStorage();
+    const r = savedRecord();
+    r.profile.objectives = "Made-up objective";
+    r.expenditure.push({ id: "e1", year: "2024", budgetAllocated: "RM 1,200,000", actualSpending: "", opex: "", capex: "", source: "", remarks: "" });
+    r.outcomeEvidence = "Made-up evidence";
+    r.indicators.push({ id: "m1", code: "MANUAL-1", indicator: "Manual (made-up)", level: "", gmecDimension: "", type: null, frequency: "", target: "", achievement: "", period: "", source: "", remarks: "note", domain: 5, domainSuggested: false, keyIndicator: true, targetMet: "yes" });
+    storage.data.set(STORAGE_KEY, JSON.stringify(r));
+    return { storage, s: tab(storage, "editing") };
+  }
+
+  it("replaces only the indicators; profile, expenditure, outcome evidence and domains are unchanged", () => {
+    const { storage, s } = withData();
+    const before = storage.saved();
+    expect(s.replaceIndicators(imported(), s.indicatorsToken())).toEqual({ ok: true });
+    s.flush();
+    const after = storage.saved();
+    expect(after.indicators.map((i: { code: string }) => i.code)).toEqual(["CTH-01"]);
+    for (const k of ["profile", "expenditure", "outcomeEvidence", "outcomeSource", "domains", "decision", "assessmentId"]) {
+      expect(after[k]).toEqual(before[k]);
+    }
+  });
+
+  it("does nothing if the indicator list changed after the question appeared", () => {
+    const { storage, s } = withData();
+    const token = s.indicatorsToken();
+    s.update((a) => (a.indicators[0].remarks = "changed meanwhile"));
+    expect(s.replaceIndicators(imported(), token)).toEqual({ ok: false, reason: "changed" });
+    s.flush();
+    expect(storage.saved().indicators[0].remarks).toBe("changed meanwhile");
+  });
+
+  it("does nothing if editing permission was lost", () => {
+    const { storage, s } = withData();
+    const token = s.indicatorsToken();
+    s.revokeEditing();
+    expect(s.replaceIndicators(imported(), token)).toEqual({ ok: false, reason: "not-allowed" });
+    expect(storage.saved().indicators[0].code).toBe("MANUAL-1");
+  });
+
+  it("does nothing if the result would not be a valid assessment", () => {
+    const { storage, s } = withData();
+    const bad = [{ ...imported()[0], target: "x".repeat(501) }];
+    expect(s.replaceIndicators(bad, s.indicatorsToken())).toEqual({ ok: false, reason: "invalid" });
+    expect(s.getSnapshot().record?.indicators[0].code).toBe("MANUAL-1");
+    expect(storage.writes).toBe(0);
+  });
+});
+
