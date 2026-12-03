@@ -1,5 +1,5 @@
-import { Placeholder } from "@/components/Placeholder";
+import { HomeView } from "@/components/HomeView";
 
 export default function HomePage() {
-  return <Placeholder title="Home" />;
+  return <HomeView />;
 }
