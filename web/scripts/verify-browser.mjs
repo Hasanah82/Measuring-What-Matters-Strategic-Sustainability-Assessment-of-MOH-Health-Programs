@@ -1,0 +1,287 @@
+// Real-browser checks for Measuring What Matters (Tickets 1 and 2).
+//
+// How to run (see README.md):
+//   npm run build && npm start          (in one terminal)
+//   npm run verify:browser              (in another)
+// Optional: BASE_URL=http://localhost:3000 npm run verify:browser
+//
+// Uses made-up text only. Prints PASS/FAIL for each check and exits with
+// code 1 if anything fails.
+
+import { chromium } from "playwright";
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const KEY = "mwm.assessment";
+const MARK = "ZZMARKER"; // made-up text searched for in network traffic
+const results = [];
+const check = (name, ok, extra = "") => results.push([ok ? "PASS" : "FAIL", name, extra]);
+const savedRe = /Saved in this browser at/;
+
+const browser = await chromium.launch();
+try {
+  // ---------- Ticket 1: security policy and pages ----------
+  {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    const nonces = new Set();
+    for (const path of ["/", "/profile", "/assessment/1", "/assessment/5", "/summary", "/decision", "/report"]) {
+      const r = await p.goto(base + path);
+      const csp = r.headers()["content-security-policy"] ?? "";
+      nonces.add((csp.match(/nonce-([^']+)/) ?? [])[1]);
+      check(`CSP on ${path}: own website only, no strict-dynamic`,
+        csp.includes("default-src 'self'") && csp.includes("connect-src 'self'") && csp.includes("form-action 'none'") && !csp.includes("strict-dynamic"));
+      check(`illustrative label on ${path}`, await p.getByText("Illustrative, not official MOH data").isVisible());
+    }
+    check("fresh nonce on every page", nonces.size === 7 && !nonces.has(undefined));
+    const bad = await p.goto(base + "/assessment/01");
+    check("bad domain address gives Page not found", bad.status() === 404);
+    const blocked = await p.evaluate(async () => {
+      try { await fetch("https://example.com/collect", { method: "POST", body: "x" }); return false; } catch { return true; }
+    });
+    check("browser blocks sending to an outside address", blocked);
+    await ctx.close();
+  }
+
+  // ---------- Ticket 2: saving ----------
+  const ctx = await browser.newContext();
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+  const net = [];
+  const consoleMsgs = [];
+  ctx.on("request", (r) => net.push({ url: r.url(), method: r.method(), body: r.postData() ?? "" }));
+  await ctx.addInitScript(() => {
+    window.__writes = 0;
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k === "mwm.assessment") {
+        window.__writes++;
+        if (window.__failNow) { const e = new Error("full"); e.name = "QuotaExceededError"; throw e; }
+      }
+      return orig.call(this, k, v);
+    };
+  });
+  const watch = (page) => page.on("console", (m) => consoleMsgs.push(`${m.type()}: ${m.text()}`));
+  const saved = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEY);
+  const raw = (page) => page.evaluate((k) => localStorage.getItem(k), KEY);
+  const writes = (page) => page.evaluate(() => window.__writes);
+  const steps = (page) => page.getByRole("navigation", { name: "Assessment steps" });
+
+  let p = await ctx.newPage();
+  watch(p);
+  await p.goto(base + "/");
+  await p.getByText("There is no saved assessment in this browser.").waitFor();
+  check("fresh Home: no saved assessment, nothing written", (await writes(p)) === 0 && (await saved(p)) === null);
+  check("privacy notice: not encrypted, no patient data",
+    (await p.getByText("not encrypted").isVisible()) && (await p.getByText("Do not enter patient-level").first().isVisible()));
+
+  await p.getByRole("button", { name: "Start new assessment" }).click();
+  await p.waitForURL(base + "/profile");
+  check("profile privacy reminder shown", await p.getByText("Use roles or designations rather than names").isVisible());
+  check("assessment team asks for roles, not names", await p.getByText("Roles or designations, not personal names").isVisible());
+  await p.getByLabel("Programme name").fill("PeKa Sihat");
+  await p.getByLabel("Objectives").fill(`Target 95-110%, budget RM 1,200,000 ${MARK}`);
+  await p.getByLabel("Assessment date").fill("2026-12-03");
+  const savingShown = await p.getByText("Saving…").isVisible().catch(() => false);
+  await p.getByText(savedRe).waitFor();
+  const s1 = await saved(p);
+  check('"Saving…" then "Saved", after the data is stored', savingShown && s1.profile.programmeName === "PeKa Sihat");
+  check("figures kept exactly as typed", s1.profile.objectives === `Target 95-110%, budget RM 1,200,000 ${MARK}` && s1.profile.assessmentDate === "2026-12-03");
+  check("record has an assessment id and a save id", typeof s1.assessmentId === "string" && typeof s1.saveId === "string" && s1.assessmentId !== s1.saveId);
+
+  await p.reload();
+  await p.getByLabel("Programme name").waitFor();
+  check("refresh: values still there", (await p.getByLabel("Programme name").inputValue()) === "PeKa Sihat");
+  check("refresh: loading wrote nothing", (await writes(p)) === 0);
+
+  await p.getByLabel("Implementing agency").fill(`Made-up agency ${MARK}`);
+  await steps(p).getByRole("link", { name: "Summary" }).click();
+  await p.waitForURL(base + "/summary");
+  check("change saved when moving to another page", (await saved(p)).profile.implementingAgency === `Made-up agency ${MARK}`);
+  await steps(p).getByRole("link", { name: "Profile" }).click();
+  await p.waitForURL(base + "/profile");
+  check("value still on screen after going back", (await p.getByLabel("Implementing agency").inputValue()) === `Made-up agency ${MARK}`);
+
+  await p.getByLabel("Period covered").fill("2024 to 2025");
+  await p.close({ runBeforeUnload: true });
+  p = await ctx.newPage();
+  watch(p);
+  await p.goto(base + "/profile");
+  await p.getByLabel("Period covered").waitFor();
+  check("change saved when the tab is closed immediately", (await p.getByLabel("Period covered").inputValue()) === "2024 to 2025");
+
+  await p.getByLabel("Target population").fill("Made-up population");
+  await p.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  check("change saved immediately when the tab is hidden", (await saved(p)).profile.targetPopulation === "Made-up population");
+  await p.evaluate(() => { delete document.visibilityState; });
+
+  // ---------- Only one tab can edit ----------
+  const b = await ctx.newPage();
+  watch(b);
+  await b.goto(base + "/profile");
+  await b.getByText("This assessment is open for editing in another tab or window.").waitFor();
+  check("second tab opens read-only, with an explanation", await b.getByLabel("Programme name").isDisabled());
+  await p.getByLabel("Programme owner (division)").fill("Written in the editing tab");
+  await p.getByText(savedRe).waitFor();
+  await b.waitForFunction(() => document.querySelector("#profile-programmeOwner")?.value === "Written in the editing tab");
+  check("read-only tab shows the editing tab's saves", true);
+  await b.goto(base + "/");
+  check("read-only tab offers View, not Start new or Reset",
+    (await b.getByRole("link", { name: "View" }).isVisible()) && (await b.getByRole("button", { name: "Reset" }).count()) === 0);
+  await p.getByLabel("Intended outcomes").fill("Typed just before closing");
+  await p.close({ runBeforeUnload: true });
+  await b.goto(base + "/profile");
+  await b.waitForFunction(() => !document.querySelector("#profile-programmeName")?.disabled);
+  check("when the editing tab closes, the other tab becomes editable",
+    !(await b.getByText("open for editing in another tab").isVisible()));
+  check("...and starts from the closing tab's last save", (await b.getByLabel("Intended outcomes").inputValue()) === "Typed just before closing");
+  p = b;
+
+  // ---------- Confirmations ----------
+  await p.goto(base + "/");
+  await p.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  const resetBtn = p.getByRole("button", { name: "Reset" });
+  await resetBtn.click();
+  const dlg = p.getByRole("alertdialog");
+  check("Reset asks first, naming the assessment and its save time",
+    (await dlg.isVisible()) && (await dlg.getByText(/PeKa Sihat, last saved/).isVisible()));
+  check("confirmation box has an accessible description", !!(await dlg.getAttribute("aria-describedby")));
+  await p.keyboard.press("Escape");
+  check("Escape closes the box and returns focus to the button",
+    (await dlg.count()) === 0 && (await resetBtn.evaluate((el) => el === document.activeElement)));
+  check("Cancel/Escape keeps the saved assessment", (await saved(p))?.profile.programmeName === "PeKa Sihat");
+
+  // A confirmation that becomes out of date (data changed elsewhere) closes and does nothing.
+  await resetBtn.click();
+  const other = await ctx.newPage();
+  await other.goto(base + "/summary");
+  await other.evaluate((k) => {
+    const r = JSON.parse(localStorage.getItem(k));
+    r.profile.programmeName = "Changed elsewhere";
+    r.saveId = "changed-elsewhere-0001";
+    localStorage.setItem(k, JSON.stringify(r));
+  }, KEY);
+  await p.getByText("The saved assessment changed while you were deciding").waitFor();
+  check("out-of-date confirmation closes by itself", (await p.getByRole("alertdialog").count()) === 0);
+  check("...and nothing was deleted", (await saved(p))?.profile.programmeName === "Changed elsewhere");
+  await other.close();
+
+  // ---------- Conflict with unsaved typing ----------
+  await p.goto(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
+  await p.evaluate(() => { window.__failNow = true; });
+  await p.getByLabel("Objectives").fill("Unsaved typing to keep");
+  await p.getByText("Not saved: this browser's storage is full.").waitFor();
+  check("save failure: clear error, no 'Saved'", !(await p.getByText(savedRe).isVisible()));
+  check("save failure: unsaved changes listed", await p.getByText("Your unsaved changes").isVisible());
+  let warned = false;
+  p.once("dialog", async (d) => { warned = d.type() === "beforeunload"; await d.dismiss(); });
+  await p.close({ runBeforeUnload: true });
+  await new Promise((r) => setTimeout(r, 500));
+  check("closing with unsaved changes shows the browser's 'Leave page?' warning", warned && !p.isClosed());
+  await p.evaluate(() => { window.__failNow = false; });
+  await p.getByRole("button", { name: "Try again" }).click();
+  await p.getByText(savedRe).waitFor();
+  check("'Try again' saves once storage works", (await saved(p)).profile.objectives === "Unsaved typing to keep");
+
+  // Someone else writes while this tab has unsaved typing.
+  await p.evaluate(() => { window.__failNow = true; });
+  await p.getByLabel("Objectives").fill("Typed here, not saved");
+  await p.getByText("Not saved: this browser's storage is full.").waitFor();
+  const w = await ctx.newPage();
+  await w.goto(base + "/summary");
+  await w.evaluate((k) => {
+    const r = JSON.parse(localStorage.getItem(k));
+    r.saveId = "changed-elsewhere-0002";
+    localStorage.setItem(k, JSON.stringify(r));
+  }, KEY);
+  await p.getByText("The saved assessment was changed somewhere else").waitFor();
+  check("conflict: unsaved typing is listed for review", await p.getByText("Typed here, not saved").last().isVisible());
+  await p.getByRole("button", { name: "Copy all" }).click();
+  const clip = await p.evaluate(() => navigator.clipboard.readText());
+  check("conflict: 'Copy all' copies the unsaved text", clip.includes("Objectives:\nTyped here, not saved"));
+  await p.getByRole("button", { name: "Reload this page" }).click();
+  check("conflict: Reload asks before discarding unsaved changes", await p.getByText("Discard your unsaved changes and reload?").isVisible());
+  await p.getByRole("button", { name: "Cancel" }).click();
+  check("conflict: other writer's data not overwritten", (await saved(p)).saveId === "changed-elsewhere-0002");
+  await w.close();
+  await p.evaluate(() => { window.__failNow = false; });
+  await p.getByRole("button", { name: "Reload this page" }).click();
+  await p.getByRole("button", { name: "Yes, discard and reload" }).click();
+  await p.getByLabel("Programme name").waitFor();
+  check("after confirmed reload: latest saved version shown", (await p.getByLabel("Objectives").inputValue()) === "Unsaved typing to keep");
+
+  // ---------- Reset, damaged and other-format data ----------
+  await p.goto(base + "/");
+  await p.getByRole("button", { name: "Reset" }).click();
+  await p.getByRole("button", { name: "Yes, delete it" }).click();
+  await p.getByText("There is no saved assessment in this browser.").waitFor();
+  check("confirmed Reset deletes the saved assessment", (await saved(p)) === null);
+
+  for (const [label, value, text] of [
+    ["damaged", "{broken", "cannot be read"],
+    ["other format", JSON.stringify({ version: 99, profile: {} }), "uses a format this version of the app cannot open"],
+  ]) {
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, value]);
+    await p.goto(base + "/");
+    await p.getByText(text).waitFor();
+    await p.goto(base + "/profile");
+    await p.waitForTimeout(600);
+    check(`${label} record: message shown, data left untouched`, (await raw(p)) === value);
+  }
+  await p.goto(base + "/");
+  await p.getByRole("button", { name: "Delete the saved data" }).click();
+  check("deleting damaged/other-format data asks first", await p.getByRole("alertdialog").isVisible());
+  await p.getByRole("button", { name: "Yes, delete it" }).click();
+  await p.getByText("There is no saved assessment in this browser.").waitFor();
+
+  // ---------- Storage full on opening: still readable ----------
+  await p.getByRole("button", { name: "Start new assessment" }).click();
+  await p.waitForURL(base + "/profile");
+  await p.getByLabel("Programme name").fill("PeKa Sihat");
+  await p.getByText(savedRe).waitFor();
+  // Open the same saved record in a fresh browser whose storage refuses all writes.
+  const savedText = await raw(p);
+  const full2 = await browser.newContext({ storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: KEY, value: savedText }] }] } });
+  await full2.addInitScript(() => {
+    Storage.prototype.setItem = function () { const e = new Error("full"); e.name = "QuotaExceededError"; throw e; };
+  });
+  const g = await full2.newPage();
+  await g.goto(base + "/profile");
+  await g.getByLabel("Programme name").waitFor();
+  check("storage full on opening: saved assessment still opens",
+    (await g.getByLabel("Programme name").inputValue()) === "PeKa Sihat" && (await g.getByText("not accepting new saves").isVisible()));
+  await full2.close();
+
+  // ---------- Storage blocked entirely ----------
+  const blockedCtx = await browser.newContext();
+  await blockedCtx.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", { get() { throw new Error("SecurityError"); } });
+  });
+  const bl = await blockedCtx.newPage();
+  await bl.goto(base + "/");
+  await bl.getByText("This browser is not allowing the app to open or save your work.").waitFor();
+  check("storage blocked: clear message", true);
+  await blockedCtx.close();
+
+  // ---------- Nothing leaves the computer ----------
+  const outside = net.filter((r) => !r.url.startsWith(base));
+  const nonGet = net.filter((r) => r.method !== "GET");
+  const leaks = net.filter((r) => (r.url + r.body).includes(MARK) || /PeKa|Made-up|95-110|1%2C200|Typed/.test(r.url + r.body));
+  check("no requests to outside addresses", outside.length === 0, outside.map((r) => r.url).join(" "));
+  check("no POST or other non-GET requests", nonGet.length === 0, nonGet.map((r) => `${r.method} ${r.url}`).join(" "));
+  check("no assessment text in any URL or request body", leaks.length === 0, leaks.map((r) => r.url).join(" "));
+  check("nothing written to the console", consoleMsgs.filter((m) => !/404/.test(m)).length === 0, consoleMsgs.join(" | "));
+  check(`network requests inspected: ${net.length}`, net.length > 0);
+  await ctx.close();
+} catch (e) {
+  check("script ran to the end", false, String(e.message).split("\n")[0]);
+} finally {
+  await browser.close();
+}
+
+for (const [s, n, e] of results) console.log(`${s} - ${n}${e ? ` (${e})` : ""}`);
+const failed = results.filter((r) => r[0] === "FAIL").length;
+console.log(`\n${results.length - failed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
