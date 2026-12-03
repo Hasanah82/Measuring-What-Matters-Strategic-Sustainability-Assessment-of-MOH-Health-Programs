@@ -1,4 +1,4 @@
-// Real-browser checks for Measuring What Matters (Tickets 1 and 2).
+// Real-browser checks for Measuring What Matters (Tickets 1, 2 and 3).
 //
 // How to run (see README.md):
 //   npm run build && npm start          (in one terminal)
@@ -140,7 +140,7 @@ try {
   check("a third tab also opens read-only", await c.getByLabel("Programme name").isDisabled());
   await p.getByLabel("Intended outcomes").fill("Typed just before closing");
   await p.close({ runBeforeUnload: true });
-  await b.waitForFunction(() => !document.querySelector("#profile-programmeName")?.disabled);
+  await b.waitForFunction(() => !document.querySelector("#profile-programmeName")?.matches(":disabled"));
   check("when the editing tab closes, one waiting tab becomes editable",
     !(await b.getByText("open for editing in another tab").isVisible()));
   check("...and starts from the closing tab's last save", (await b.getByLabel("Intended outcomes").inputValue()) === "Typed just before closing");
@@ -148,7 +148,7 @@ try {
   check("...while the other waiting tab stays read-only", await c.getByLabel("Programme name").isDisabled());
   await b.getByLabel("Intended outcomes").fill("Typed in the second editor");
   await b.close({ runBeforeUnload: true });
-  await c.waitForFunction(() => !document.querySelector("#profile-programmeName")?.disabled);
+  await c.waitForFunction(() => !document.querySelector("#profile-programmeName")?.matches(":disabled"));
   check("when that tab closes too, the last waiting tab becomes editable, with the latest save",
     (await c.getByLabel("Intended outcomes").inputValue()) === "Typed in the second editor");
   p = c;
@@ -339,6 +339,100 @@ try {
   await bl.getByText("This browser is not allowing the app to open or save your work.").waitFor();
   check("storage blocked: clear message", true);
   await blockedCtx.close();
+
+  // ---------- Ticket 3: existing programme data ----------
+  await p.goto(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
+  check("Ticket 3: 'Coming soon' replaced by Existing programme data",
+    (await p.getByRole("heading", { name: "Existing programme data" }).isVisible()) && (await p.getByText("Coming soon.").count()) === 0);
+  const addInd = async (code, fields) => {
+    await p.getByRole("button", { name: "Add indicator" }).click();
+    const codeBox = p.locator('[id$="-code"]').last();
+    await codeBox.waitFor();
+    check(`new indicator: cursor starts in Code (${code})`, await codeBox.evaluate((el) => el === document.activeElement));
+    await codeBox.fill(code);
+    for (const [label, value] of fields) {
+      const box = p.getByLabel(label, { exact: true }).last();
+      if ((await box.evaluate((el) => el.tagName)) === "SELECT") await box.selectOption({ label: value });
+      else await box.fill(value);
+    }
+  };
+  await addInd("DEMO-01", [["Indicator", `Made-up indicator one ${MARK}`], ["Target", "95-110%"], ["Achievement", "102.5%"], ["Sustainability domain", "2. Financial Sustainability"], ["Key indicator", "Yes"], ["Target met?", "No data"]]);
+  check("Level is blank for a manually added indicator", (await p.getByLabel("Level (GMEC Peringkat)").last().inputValue()) === "");
+  check('"No data" is described as an evidence gap, not poor performance',
+    await p.getByText('"No data" is an evidence gap, not a sign of poor performance.').first().isVisible());
+  await p.getByRole("button", { name: "Done" }).click();
+  check("compact list shows code, domain, key indicator and Target met?",
+    (await p.locator("li").getByText("DEMO-01", { exact: true }).isVisible()) && (await p.getByText("No data (evidence gap)").isVisible()) &&
+    (await p.getByText("2. Financial Sustainability").isVisible()));
+  await addInd("DEMO-02", [["Indicator", "Made-up indicator two"], ["Target", "100%"], ["Target met?", "Yes"]]);
+  check("only one indicator open at a time", (await p.locator('[id$="-details"]').count()) === 1);
+  await p.getByRole("button", { name: "Done" }).click();
+
+  // Expenditure: two periods.
+  for (const [year, budget] of [["2024/2025", "RM 1,200,000"], ["2025", "RM 900,000"]]) {
+    await p.getByRole("button", { name: "Add financial year / reporting period" }).click();
+    const y = p.getByLabel("Financial year / Reporting period").last();
+    await y.waitFor();
+    await y.fill(year);
+    await p.getByLabel("Budget allocated").last().fill(budget);
+  }
+  await p.getByLabel("Actual spending").first().fill("RM 980,000.50");
+  await p.getByLabel("Of which OPEX").first().fill("0");
+
+  // Edit one, remove one (asks first).
+  await p.getByRole("button", { name: "Edit Indicator DEMO-02" }).click();
+  await p.getByLabel("Target", { exact: true }).last().fill("90-100%");
+  await p.getByRole("button", { name: "Done" }).click();
+  await p.getByRole("button", { name: "Remove Indicator DEMO-02" }).click();
+  check("removing an indicator asks first", await p.getByText("Remove Indicator DEMO-02?").isVisible());
+  await p.getByRole("button", { name: "Cancel" }).click();
+  check("Cancel keeps the indicator", await p.locator("li").getByText("DEMO-02", { exact: true }).first().isVisible());
+  await p.getByRole("button", { name: "Remove Indicator DEMO-02" }).click();
+  await p.getByRole("button", { name: "Yes, remove it" }).click();
+  await p.getByRole("button", { name: "Remove Expenditure 2025" }).click();
+  check("removing an expenditure row asks first", await p.getByText("Remove Expenditure 2025?").isVisible());
+  await p.getByRole("button", { name: "Yes, remove it" }).click();
+  await p.getByLabel("Available outcome evidence").fill("Made-up outcome evidence");
+  await p.getByLabel("Source of the outcome evidence").fill("Made-up source");
+  await p.getByText(savedRe).waitFor();
+
+  await p.reload();
+  await p.getByLabel("Programme name").waitFor();
+  const t3 = await saved(p);
+  check("after refresh: one indicator, exactly as typed",
+    t3.indicators.length === 1 && t3.indicators[0].code === "DEMO-01" && t3.indicators[0].target === "95-110%" &&
+    t3.indicators[0].achievement === "102.5%" && t3.indicators[0].domain === 2 && t3.indicators[0].keyIndicator === true &&
+    t3.indicators[0].targetMet === "no_data" && t3.indicators[0].level === "");
+  check("after refresh: one expenditure row, exactly as typed",
+    t3.expenditure.length === 1 && t3.expenditure[0].year === "2024/2025" && t3.expenditure[0].budgetAllocated === "RM 1,200,000" &&
+    t3.expenditure[0].actualSpending === "RM 980,000.50" && t3.expenditure[0].opex === "0" && t3.expenditure[0].capex === "");
+  check("after refresh: outcome data kept", t3.outcomeEvidence === "Made-up outcome evidence" && t3.outcomeSource === "Made-up source");
+  check("after refresh: list and expenditure shown on screen",
+    (await p.locator("li").getByText("DEMO-01", { exact: true }).isVisible()) && (await p.getByLabel("Budget allocated").inputValue()) === "RM 1,200,000");
+  const pageText = await p.locator("main").innerText();
+  check("nothing is added up or calculated on the page", !/\btotal|\bsum\b|average|utili[sz]ation|\d+ of \d+/i.test(pageText));
+
+  for (const [label, width] of [["tablet", 768], ["phone", 390]]) {
+    await p.setViewportSize({ width, height: 1000 });
+    await p.getByRole("button", { name: "Edit Indicator DEMO-01" }).click();
+    const fits = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    check(`${label} width (${width}px): no sideways scrolling, editor open`, fits);
+    await p.getByRole("button", { name: "Done" }).click();
+  }
+  await p.setViewportSize({ width: 1280, height: 800 });
+
+  // Read-only second tab can view but not change.
+  const ro = await ctx.newPage();
+  await ro.goto(base + "/profile");
+  await ro.getByText("This assessment is open for editing in another tab or window.").waitFor();
+  check("read-only tab: no Add or Remove buttons",
+    (await ro.getByRole("button", { name: "Add indicator" }).count()) === 0 && (await ro.getByRole("button", { name: /^Remove/ }).count()) === 0);
+  await ro.getByRole("button", { name: "View Indicator DEMO-01" }).click();
+  check("read-only tab: indicator details viewable but not editable",
+    (await ro.getByLabel("Target", { exact: true }).inputValue()) === "95-110%" && (await ro.getByLabel("Target", { exact: true }).isDisabled()) &&
+    (await ro.getByLabel("Budget allocated").isDisabled()) && (await ro.getByLabel("Available outcome evidence").isDisabled()));
+  await ro.close();
 
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));
