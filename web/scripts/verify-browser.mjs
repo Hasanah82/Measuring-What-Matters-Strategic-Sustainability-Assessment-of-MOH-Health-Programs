@@ -131,14 +131,27 @@ try {
   await b.getByRole("heading", { name: "Saved assessment" }).waitFor();
   check("read-only tab offers View, not Start new or Reset",
     (await b.getByRole("link", { name: "View" }).isVisible()) && (await b.getByRole("button", { name: "Reset" }).count()) === 0);
+  await b.goto(base + "/profile");
+  await b.getByText("This assessment is open for editing in another tab or window.").waitFor();
+  const c = await ctx.newPage();
+  watch(c);
+  await c.goto(base + "/profile");
+  await c.getByText("This assessment is open for editing in another tab or window.").waitFor();
+  check("a third tab also opens read-only", await c.getByLabel("Programme name").isDisabled());
   await p.getByLabel("Intended outcomes").fill("Typed just before closing");
   await p.close({ runBeforeUnload: true });
-  await b.goto(base + "/profile");
   await b.waitForFunction(() => !document.querySelector("#profile-programmeName")?.disabled);
-  check("when the editing tab closes, the other tab becomes editable",
+  check("when the editing tab closes, one waiting tab becomes editable",
     !(await b.getByText("open for editing in another tab").isVisible()));
   check("...and starts from the closing tab's last save", (await b.getByLabel("Intended outcomes").inputValue()) === "Typed just before closing");
-  p = b;
+  await c.waitForTimeout(500);
+  check("...while the other waiting tab stays read-only", await c.getByLabel("Programme name").isDisabled());
+  await b.getByLabel("Intended outcomes").fill("Typed in the second editor");
+  await b.close({ runBeforeUnload: true });
+  await c.waitForFunction(() => !document.querySelector("#profile-programmeName")?.disabled);
+  check("when that tab closes too, the last waiting tab becomes editable, with the latest save",
+    (await c.getByLabel("Intended outcomes").inputValue()) === "Typed in the second editor");
+  p = c;
 
   // ---------- Confirmations ----------
   await p.goto(base + "/");
@@ -214,6 +227,38 @@ try {
   await p.getByLabel("Programme name").waitFor();
   check("after confirmed reload: latest saved version shown", (await p.getByLabel("Objectives").inputValue()) === "Unsaved typing to keep");
 
+  // ---------- Stale Reset / Start new while this tab has unsaved changes ----------
+  for (const [label, button, yes] of [
+    ["Reset", "Reset", "Yes, delete it"],
+    ["Start new", "Start new assessment", "Yes, start new"],
+  ]) {
+    await p.goto(base + "/profile");
+    await p.getByLabel("Programme name").waitFor();
+    await p.evaluate(() => { window.__failNow = true; });
+    await p.getByLabel("Objectives").fill(`Unsaved before stale ${label}`);
+    await p.getByText("Not saved: this browser's storage is full.").waitFor();
+    await p.getByRole("link", { name: "Measuring What Matters" }).click();
+    await p.waitForURL(base + "/");
+    await p.getByRole("button", { name: button }).click();
+    check(`${label} with unsaved changes: the question mentions them`,
+      await p.getByRole("alertdialog").getByText("This tab also has unsaved changes, which will be lost.").isVisible());
+    const changedRaw = await p.evaluate((k) => {
+      window.__failNow = false;
+      const r = JSON.parse(localStorage.getItem(k));
+      r.saveId = `changed-before-confirm-${Math.random()}`;
+      localStorage.setItem(k, JSON.stringify(r)); // same tab: no storage event
+      return localStorage.getItem(k);
+    }, KEY);
+    await p.getByRole("button", { name: yes }).click();
+    await p.getByText("The saved assessment was changed somewhere else").waitFor();
+    check(`stale ${label}: nothing replaced or deleted`, (await raw(p)) === changedRaw);
+    check(`stale ${label}: unsaved changes kept and listed`,
+      await p.getByText(`Unsaved before stale ${label}`).first().isVisible());
+    await p.getByRole("button", { name: "Reload this page" }).click();
+    await p.getByRole("button", { name: "Yes, discard and reload" }).click();
+    await p.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  }
+
   // ---------- Reset, damaged and other-format data ----------
   await p.goto(base + "/");
   await p.getByRole("button", { name: "Reset" }).click();
@@ -255,6 +300,34 @@ try {
   check("storage full on opening: saved assessment still opens",
     (await g.getByLabel("Programme name").inputValue()) === "PeKa Sihat" && (await g.getByText("not accepting new saves").isVisible()));
   await full2.close();
+
+  // ---------- Browsers that cannot lock: view-only ----------
+  const noLockMsg = "This browser cannot safely edit assessments. Please update to a current version of Chrome, Edge, Firefox or Safari.";
+  for (const [label, script] of [
+    ["no Web Locks", () => { Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined, configurable: true }); }],
+    ["lock request fails", () => { LockManager.prototype.request = function () { return Promise.reject(new Error("fail")); }; }],
+  ]) {
+    const emptyCtx = await browser.newContext();
+    await emptyCtx.addInitScript(script);
+    const e = await emptyCtx.newPage();
+    await e.goto(base + "/");
+    await e.getByText(noLockMsg).waitFor();
+    check(`${label}: message shown even with no assessment, Start new disabled`,
+      await e.getByRole("button", { name: "Start new assessment" }).isDisabled());
+    await emptyCtx.close();
+    const withData = await browser.newContext({ storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: KEY, value: savedText }] }] } });
+    await withData.addInitScript(script);
+    const v = await withData.newPage();
+    await v.goto(base + "/profile");
+    await v.getByText(noLockMsg).waitFor();
+    check(`${label}: saved assessment viewable but read-only`,
+      (await v.getByLabel("Programme name").inputValue()) === "PeKa Sihat" && (await v.getByLabel("Programme name").isDisabled()));
+    await v.goto(base + "/");
+    await v.getByRole("heading", { name: "Saved assessment" }).waitFor();
+    check(`${label}: no Start new or Reset offered`,
+      (await v.getByRole("button", { name: "Reset" }).count()) === 0 && (await v.getByRole("button", { name: "Start new assessment" }).count()) === 0);
+    await withData.close();
+  }
 
   // ---------- Storage blocked entirely ----------
   const blockedCtx = await browser.newContext();
