@@ -19,7 +19,7 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 2. **Label wording:** "Illustrative, not official MOH data", everywhere. *Decided.*
 3. **Field lists:** the profile, indicator and expenditure fields in Tickets 2 and 3 are confirmed by Dr Hasanah. They can still be changed before Ticket 12 at little cost (the saved record has a version number). The next-step fields in Ticket 8 are still to confirm.
 5. **Calculations:** none in V1. Approved programme performance and financial formulas may come in a later version (BRIEF.md section 9, ARCHITECTURE.md section 8). No V1 ticket adds numerator, denominator, unit or formula fields.
-6. **Level ("Peringkat"):** its meaning in the GMEC monitoring template is still to be clarified. Until then, manually added indicators leave it blank. Ticket 4's PeKa Sihat filter relies on it and should be re-confirmed before Ticket 4 is built.
+6. **Level ("Peringkat"):** confirmed by Dr Hasanah as the programme or company the indicator belongs to. Manually added indicators leave it blank. Ticket 4 keeps only PeKa Sihat / PeKa B40 rows. *Decided.*
 4. **CSV layout for Ticket 4:** column headings, level spellings, GMEC dimensions and their suggested domains were supplied by Dr Hasanah (headings and spellings only, not the internal file). They are listed in Ticket 4. *Decided.*
 
 ## Overview
@@ -133,7 +133,7 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 
 **Outcome:** The team can bring in an indicator list from a CSV file in the GMEC column layout instead of retyping it. The file is read on the computer only.
 
-**The GMEC CSV layout** (supplied by Dr Hasanah; headings and spellings only):
+**The GMEC CSV layout** (supplied and confirmed by Dr Hasanah; headings and spellings only). The **heading row is the first line**:
 
 | Column heading, in order | Goes into the indicator field |
 |---|---|
@@ -158,18 +158,25 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 | 5. Inovasi & Pembelajaran | No suggestion (the team chooses) |
 | 6. Kapasiti Organisasi | Service Delivery and Capacity |
 
-**Matching rule:** level and dimension values match with or without the leading number (for example "2. "), extra spaces or capitals.
+**Matching rule:** level and dimension values match with or without the leading number (for example "2. "), extra spaces or capitals. The stored values are not changed. Domain suggestions are a starting point only, subject to the assessment team's professional judgement; indicators do not need to cover all five domains.
+
+**What the real file looks like** (checked by Dr Hasanah; the file itself is never used): about 95 non-empty rows across all levels, saved as CSV UTF-8; targets are text such as "3%", "0", "<=5%", ">=85%", "≥ 80% skor kepuasan"; ≥, ≤ and curly quotes; many trailing empty columns; many comma-only lines at the end; some cells contain line breaks and commas inside quotes; codes can repeat.
 
 **Acceptance criteria**
 - *Import indicators from CSV* on the Profile step reads a chosen file **in the browser only**. Nothing is uploaded.
 - Before anything changes, the file is checked (like the draft file in Ticket 10):
-  - 1 MB or smaller, and no more than a set number of rows (proposed: 500);
+  - 1 MB or smaller, and no more than **500 non-empty rows** (comma-only empty lines are skipped and not counted);
   - readable text in CSV form. Excel's **"CSV UTF-8"** format is expected (with or without the "BOM" mark Excel adds). If the text looks garbled (for example the file was saved in another CSV format), a plain message asks the user to save it again as "CSV UTF-8";
+  - read with a small CSV reader written for the app: quoted cells may contain commas, line breaks and doubled quotes (""); Windows (CRLF) and plain line endings both work; spaces at the start and end of each cell are trimmed, inner spaces kept;
   - the heading row matches the seven GMEC column headings above, in order. **Extra empty columns on the right are ignored**;
   - in the rows that are kept, `JENIS PEMANTAUAN` is "Indikator" or "Pelaporan" (capitals and spaces ignored);
-  - each row passes a shape check (Zod), with sensible text-length limits.
+  - in the rows that are kept, the indicator name (`INDIKATOR/PELAPORAN`) is not empty;
+  - no kept value is longer than the record's limit (500 characters, or 20,000 for the indicator name). A value that is too long rejects the file, naming the row and column; **nothing is ever shortened**;
+  - each row passes a shape check (Zod), and so does the whole assessment as it would be after the import. **If anything fails, all existing data is kept.**
 - If a check fails, a plain message explains why (for example "Row 12: the indicator name is missing"), and the current work is untouched.
-- If the file passes, the app shows how many indicators were found and asks before **replacing** the current indicator list.
+- If the file passes, the app shows how many indicators were found and asks before **replacing** the current indicator list. The question says plainly that **all current indicators are replaced**, including manual entries and their remarks, domains, key indicator choices and "Target met?" answers, and that the programme profile, expenditure and outcome evidence do not change.
+- If the indicator list changes, or this tab loses editing permission, after the question appears, the question is cancelled and nothing is replaced.
+- Only the indicator list changes: profile, expenditure, outcome evidence, domain answers and the decision are untouched.
 - **PeKa Sihat only:** only rows whose level (`PERINGKAT`) is **PeKa Sihat or PeKa B40** (its former name) are kept, with or without the leading number (the current GMEC file writes "2. PeKa B40"), extra spaces or capitals. Every other row, including company-level ("Syarikat") rows and other programmes such as SPM, HSOP or SPIKPA, is left out and not checked further. There is no choice to make. If the file has no PeKa Sihat rows, a plain message says so and nothing changes.
 - **Indicator codes do not have to be unique.** Rows with the same code are all kept.
 - The confirmation shows, for example: "24 PeKa Sihat indicators found. 31 rows for other levels were left out."
@@ -183,6 +190,8 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
   - Rows for "2. PeKa B40", "PeKa B40", "PeKa Sihat" and spelling variants (spaces, capitals, with or without the number) are kept; "Syarikat" and other programmes are never imported; a file with no PeKa Sihat rows is rejected with a clear message.
   - Each of the six GMEC dimensions gives the agreed suggestion (or none), with or without its number.
   - Repeated codes are accepted; extra empty columns on the right are ignored; an "Indikator" or "Pelaporan" value is required in kept rows.
+  - The CSV reader handles quoted commas, line breaks, doubled quotes, CRLF line endings, the BOM, trailing empty columns and comma-only lines; made-up sample files copy these features of the real file.
+  - Too-long values and missing indicator names are rejected with the row named; existing data is unchanged after every failure.
   - A file that is not valid UTF-8 (garbled text) is rejected with the "save as CSV UTF-8" message.
 
 **Out of scope:** Excel (.xlsx) files (save as CSV first), other programmes and company-level ("Syarikat") indicators, merging with or updating an existing list row by row, importing expenditure, exporting to CSV, and storing the GMEC file anywhere.
