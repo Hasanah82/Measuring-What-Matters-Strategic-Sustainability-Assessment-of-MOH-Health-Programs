@@ -9,3 +9,16 @@
 body {
   font-family: var(--font-sans);
 }
+
+/* A clear outline on whatever has keyboard focus (Tab key). */
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--color-teal-700);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* On the dark green header, use a light outline so it stays visible. */
+header a:focus-visible {
+  outline-color: #ffffff;
+}
