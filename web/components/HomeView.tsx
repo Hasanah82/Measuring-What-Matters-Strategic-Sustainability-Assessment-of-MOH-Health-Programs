@@ -19,7 +19,7 @@ const FAILED: Record<Exclude<ActionResult, { ok: true }>["reason"], string> = {
     "The saved assessment was changed in another tab or window, so nothing was replaced or deleted. Please check what is shown now.",
   full: "This could not be done because this browser's storage is full. Nothing was changed.",
   unavailable: "This could not be done because this browser is not allowing the app to save. Nothing was changed.",
-  "not-allowed": "This tab cannot change the assessment right now. Nothing was changed.",
+  "not-allowed": "This tab cannot change the assessment. Nothing was changed.",
 };
 
 export function HomeView() {
@@ -40,11 +40,20 @@ export function HomeView() {
   function run(action: "new" | "reset", token: string | null) {
     setPending(null);
     const result = action === "new" ? store.startNew(token) : store.reset(token);
-    if (!result.ok) setMessage(FAILED[result.reason]);
+    if (!result.ok) {
+      setMessage(
+        result.reason === "changed" && store.getSnapshot().status === "conflict"
+          ? "The saved assessment was changed in another tab or window, so nothing was replaced or deleted. Your unsaved changes in this tab have been kept: see the message at the top of the page."
+          : FAILED[result.reason],
+      );
+    }
     else if (action === "new") router.push("/profile");
   }
 
   const name = snap.record?.profile.programmeName.trim();
+  const unsavedNote = store.hasUnsavedChanges()
+    ? " This tab also has unsaved changes, which will be lost."
+    : "";
 
   return (
     <section>
@@ -128,7 +137,7 @@ export function HomeView() {
               >
                 This replaces the saved assessment{name ? ` for ${name}` : ""}, last saved{" "}
                 {formatDateTime(snap.record.lastSavedAt ?? snap.record.createdAt)}, with an empty one. The saved
-                assessment will be deleted from this browser and cannot be recovered.
+                assessment will be deleted from this browser and cannot be recovered.{unsavedNote}
               </Confirm>
             )}
             {open?.kind === "reset" && (
@@ -140,7 +149,7 @@ export function HomeView() {
               >
                 This deletes the saved assessment{name ? ` for ${name}` : ""}, last saved{" "}
                 {formatDateTime(snap.record.lastSavedAt ?? snap.record.createdAt)}, from this browser. It cannot be
-                recovered.
+                recovered.{unsavedNote}
               </Confirm>
             )}
           </div>

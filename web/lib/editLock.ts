@@ -4,13 +4,16 @@
  * works across all tabs and windows of this website on this computer.
  *
  * - The tab that holds the lock can edit and save.
- * - Other tabs wait, read-only. The browser gives the lock to a waiting
- *   tab automatically when the editing tab is closed (or crashes), and
- *   only after the closing tab has finished running.
- * - If the browser has no Web Locks, every tab can edit ("unprotected")
- *   and only the saved-version check protects against overwrites.
+ * - Other tabs wait, read-only. When the editing tab is closed (or
+ *   crashes), the browser gives the lock to one waiting tab, which reads
+ *   the latest saved version before allowing edits.
+ * - The editing tab saves synchronously when it is hidden or closed.
+ *   The browser does not guarantee that a closing tab finishes that
+ *   save, so the very latest typing can occasionally be lost.
+ * - If the browser has no Web Locks, or the lock request fails, the
+ *   app is view-only ("unsupported"): it cannot edit safely.
  */
-export type LockState = "editing" | "waiting" | "unprotected";
+export type LockState = "editing" | "waiting" | "unsupported";
 
 export interface EditLock {
   /** Starts asking for the lock. Returns a function that gives it up. */
@@ -21,10 +24,10 @@ const LOCK_NAME = "mwm.assessment.editor";
 
 export function browserEditLock(): EditLock {
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
-  if (!locks) {
+  if (!locks || typeof locks.request !== "function") {
     return {
       acquire(onChange) {
-        onChange("unprotected");
+        onChange("unsupported");
         return () => {};
       },
     };
@@ -34,6 +37,9 @@ export function browserEditLock(): EditLock {
       let cancelled = false;
       let release: (() => void) | null = null;
       const abort = new AbortController();
+      const fail = () => {
+        if (!cancelled) onChange("unsupported");
+      };
       // Hold the lock until release() is called or the page goes away.
       const hold = () =>
         new Promise<void>((resolve) => {
@@ -44,16 +50,20 @@ export function browserEditLock(): EditLock {
         onChange("editing");
         return hold();
       };
-      locks
-        .request(LOCK_NAME, { ifAvailable: true }, (lock) => {
-          if (cancelled) return;
-          if (lock) return granted();
-          onChange("waiting");
-          locks.request(LOCK_NAME, { signal: abort.signal }, granted).catch(() => {});
-        })
-        .catch(() => {
-          if (!cancelled) onChange("unprotected");
-        });
+      try {
+        locks
+          .request(LOCK_NAME, { ifAvailable: true }, (lock) => {
+            if (cancelled) return;
+            if (lock) return granted();
+            onChange("waiting");
+            locks.request(LOCK_NAME, { signal: abort.signal }, granted).catch((e: unknown) => {
+              if ((e as { name?: string } | null)?.name !== "AbortError") fail();
+            });
+          })
+          .catch(fail);
+      } catch {
+        fail();
+      }
       return () => {
         cancelled = true;
         abort.abort();

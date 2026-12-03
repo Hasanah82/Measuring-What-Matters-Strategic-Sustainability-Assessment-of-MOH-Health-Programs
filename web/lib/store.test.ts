@@ -194,12 +194,76 @@ describe("only one tab can edit (editing lock)", () => {
   });
 });
 
-describe("second layer: the saved-version check (also covers browsers without the lock)", () => {
+describe("browsers without the editing lock are view-only", () => {
+  it("shows the saved assessment but cannot edit, save, start new or reset", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const before = storage.raw();
+    const s = tab(storage, "unsupported");
+    expect(s.getSnapshot().record?.profile.programmeName).toBe("PeKa Sihat");
+    s.update((a) => (a.profile.programmeName = "changed"));
+    s.flush();
+    expect(s.startNew(s.currentToken())).toEqual({ ok: false, reason: "not-allowed" });
+    expect(s.reset(s.currentToken())).toEqual({ ok: false, reason: "not-allowed" });
+    expect(storage.raw()).toBe(before);
+  });
+
+  it("cannot start an assessment when none exists", () => {
+    const storage = new FakeStorage();
+    const s = tab(storage, "unsupported");
+    expect(s.getSnapshot().status).toBe("empty");
+    expect(s.startNew(s.currentToken())).toEqual({ ok: false, reason: "not-allowed" });
+    expect(storage.raw()).toBeNull();
+  });
+});
+
+describe("giving up the lock", () => {
+  it("stops editing at once (before the lock is released), then cannot save", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    s.update((a) => (a.profile.objectives = "typed"));
+    s.flush();
+    const saved = storage.raw();
+    s.revokeEditing();
+    expect(s.getSnapshot().access).toBe("checking");
+    s.update((a) => (a.profile.objectives = "after release"));
+    s.flush();
+    vi.runAllTimers();
+    expect(storage.raw()).toBe(saved);
+  });
+
+  it("re-reads the latest saved version when the lock is granted again (as in React StrictMode)", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    s.revokeEditing(); // effect cleanup
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Saved meanwhile")));
+    s.load(); // effect runs again: load is a no-op the second time
+    s.setAccess("editing");
+    expect(s.getSnapshot().record?.profile.programmeName).toBe("Saved meanwhile");
+    s.update((a) => (a.profile.objectives = "now editing"));
+    s.flush();
+    expect(storage.saved().profile.objectives).toBe("now editing");
+  });
+
+  it("a pending auto-save does not fire after editing is revoked", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    s.update((a) => (a.profile.objectives = "pending"));
+    s.revokeEditing();
+    vi.advanceTimersByTime(1000);
+    expect(storage.writes).toBe(0);
+  });
+});
+
+describe("second layer: the saved-version check (even if two tabs both believed they could edit)", () => {
   it("simultaneous saves: the first wins, the second stops and keeps its typing", () => {
     const storage = new FakeStorage();
     storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
-    const a = tab(storage, "unprotected");
-    const b = tab(storage, "unprotected");
+    const a = tab(storage, "editing");
+    const b = tab(storage, "editing");
     a.update((r) => (r.profile.objectives = "Typed in A"));
     b.update((r) => (r.profile.objectives = "Typed in B"));
     a.flush();
@@ -213,8 +277,8 @@ describe("second layer: the saved-version check (also covers browsers without th
   it("a different assessment saved by another tab is never overwritten, even with no other difference", () => {
     const storage = new FakeStorage();
     storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
-    const a = tab(storage, "unprotected");
-    const b = tab(storage, "unprotected");
+    const a = tab(storage, "editing");
+    const b = tab(storage, "editing");
     expect(b.startNew(b.currentToken()).ok).toBe(true); // B replaces it with a new assessment
     const replaced = storage.raw();
     a.update((r) => (r.profile.programmeName = "A keeps typing"));
@@ -226,7 +290,7 @@ describe("second layer: the saved-version check (also covers browsers without th
   it("is told straight away when another tab changes the saved data", () => {
     const storage = new FakeStorage();
     storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
-    const a = tab(storage, "unprotected");
+    const a = tab(storage, "editing");
     storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Other tab")));
     a.externalChange();
     expect(a.getSnapshot().status).toBe("conflict");
@@ -238,7 +302,7 @@ describe("second layer: the saved-version check (also covers browsers without th
   it("stops saving if another tab deleted the assessment", () => {
     const storage = new FakeStorage();
     storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
-    const a = tab(storage, "unprotected");
+    const a = tab(storage, "editing");
     storage.data.delete(STORAGE_KEY);
     a.update((r) => (r.profile.programmeName = "This tab"));
     a.flush();
@@ -270,7 +334,7 @@ describe("Start new and Reset apply only to the exact version the user confirmed
   it("a stale Reset (saved data changed after the box opened) deletes nothing", () => {
     const storage = new FakeStorage();
     storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
-    const s = tab(storage, "unprotected");
+    const s = tab(storage, "editing");
     const token = s.currentToken(); // the box opens
     storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Changed elsewhere")));
     const before = s.getSnapshot().changeCount;
@@ -283,16 +347,49 @@ describe("Start new and Reset apply only to the exact version the user confirmed
   it("a stale Start new replaces nothing", () => {
     const storage = new FakeStorage();
     storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
-    const s = tab(storage, "unprotected");
+    const s = tab(storage, "editing");
     const token = s.currentToken();
     storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Changed elsewhere")));
     expect(s.startNew(token)).toEqual({ ok: false, reason: "changed" });
     expect(storage.saved().profile.programmeName).toBe("Changed elsewhere");
   });
 
+  it("a stale Reset with unsaved changes keeps them (conflict) instead of discarding them", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    storage.failWrites = "quota";
+    s.update((a) => (a.profile.objectives = "Unsaved typing"));
+    s.flush();
+    const token = s.currentToken();
+    storage.failWrites = false;
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Changed elsewhere")));
+    expect(s.reset(token)).toEqual({ ok: false, reason: "changed" });
+    expect(s.getSnapshot().status).toBe("conflict");
+    expect(s.getSnapshot().record?.profile.objectives).toBe("Unsaved typing");
+    expect(s.unsavedChanges()).toEqual([{ label: "Objectives", value: "Unsaved typing" }]);
+    expect(storage.saved().profile.programmeName).toBe("Changed elsewhere");
+  });
+
+  it("a stale Start new with unsaved changes keeps them (conflict) instead of discarding them", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    storage.failWrites = "other";
+    s.update((a) => (a.profile.objectives = "Unsaved typing"));
+    s.flush();
+    const token = s.currentToken();
+    storage.failWrites = false;
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Changed elsewhere")));
+    expect(s.startNew(token)).toEqual({ ok: false, reason: "changed" });
+    expect(s.getSnapshot().status).toBe("conflict");
+    expect(s.hasUnsavedChanges()).toBe(true);
+    expect(storage.saved().profile.programmeName).toBe("Changed elsewhere");
+  });
+
   it("an empty Home page cannot overwrite an assessment created meanwhile in another tab", () => {
     const storage = new FakeStorage();
-    const s = tab(storage, "unprotected");
+    const s = tab(storage, "editing");
     expect(s.getSnapshot().status).toBe("empty");
     const created = JSON.stringify(savedRecord("Created in another tab"));
     storage.data.set(STORAGE_KEY, created);

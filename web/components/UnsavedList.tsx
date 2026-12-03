@@ -5,7 +5,9 @@ import { unsavedAsText, type UnsavedItem } from "@/lib/unsaved";
 
 /**
  * Shows unsaved changes so the user can review and copy them.
- * "Copy all" uses the computer's own clipboard; nothing is sent anywhere.
+ * "Copy all" puts the text on this computer's clipboard. The app sends
+ * nothing anywhere, but the operating system may sync the clipboard to
+ * the user's other devices.
  */
 export function UnsavedList({ items }: { items: UnsavedItem[] }) {
   const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
@@ -39,7 +41,8 @@ export function UnsavedList({ items }: { items: UnsavedItem[] }) {
         Copy all
       </button>
       <span role="status" className="ml-2 text-sm">
-        {copied === "yes" && "Copied. Paste it somewhere safe before reloading."}
+        {copied === "yes" &&
+          "Copied to this computer's clipboard. Paste it somewhere safe before reloading. (Some computers sync the clipboard to other devices.)"}
         {copied === "failed" && "Could not copy automatically. Select the text above and copy it."}
       </span>
     </div>

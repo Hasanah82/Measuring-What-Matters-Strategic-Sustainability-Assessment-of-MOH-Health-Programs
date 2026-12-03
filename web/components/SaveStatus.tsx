@@ -68,12 +68,15 @@ export function SaveStatus() {
       </div>,
     );
   }
-  if (snap.access === "unprotected" && snap.status === "ready") {
+  if (snap.access === "unsupported" && snap.status !== "loading" && snap.status !== "unavailable") {
     notes.push(
-      <p key="up" className="text-sm text-slate-700">
-        This browser cannot fully stop two tabs from changing the same assessment. Please use one tab at a
-        time.
-      </p>,
+      <div key="un" role="alert" className={`${box} border-amber-300 bg-amber-50 text-amber-950`}>
+        <p className="font-semibold">
+          This browser cannot safely edit assessments. Please update to a current version of Chrome, Edge,
+          Firefox or Safari.
+        </p>
+        <p className="mt-1">You can view a saved assessment here, but not change, start or delete one.</p>
+      </div>,
     );
   }
   if (!snap.writable && snap.status === "ready" && snap.save.kind !== "error") {
@@ -97,7 +100,7 @@ export function SaveStatus() {
         {unsaved.length > 0 && <UnsavedList items={unsaved} />}
       </div>,
     );
-  } else if (snap.status === "ready" && (snap.access === "editing" || snap.access === "unprotected")) {
+  } else if (snap.status === "ready" && snap.access === "editing") {
     notes.push(
       <p key="ok" role="status" aria-live="polite" className="text-right text-sm text-slate-600">
         {snap.save.kind === "pending" && "Saving…"}

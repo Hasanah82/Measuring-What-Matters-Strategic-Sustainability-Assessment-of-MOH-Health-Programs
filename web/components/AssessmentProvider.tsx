@@ -22,7 +22,8 @@ const StoreContext = createContext<AssessmentStore | null>(null);
  * Keeps one assessment open for the whole app, so moving between pages
  * never loses typing. Saved work is read only in the browser, after the
  * page has opened. This tab asks for the editing lock; if another tab
- * has it, this tab is read-only until that tab closes.
+ * has it, this tab is read-only until that tab closes. Browsers without
+ * the lock are view-only.
  * Unsaved changes are saved straight away when the page changes, the
  * tab is hidden or the tab is closed.
  */
@@ -55,7 +56,10 @@ export function AssessmentProvider({ children }: { children: React.ReactNode }) 
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
+      // Save, then stop editing at once, and only then give up the lock,
+      // so this tab can never save after another tab has taken over.
       store.flush();
+      store.revokeEditing();
       window.removeEventListener("storage", onStorage);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
@@ -76,7 +80,7 @@ export function useAssessment() {
   const store = useContext(StoreContext);
   if (!store) throw new Error("useAssessment must be used inside AssessmentProvider");
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
-  const canEdit = snap.access === "editing" || snap.access === "unprotected";
+  const canEdit = snap.access === "editing";
   return { store, snap, canEdit };
 }
 

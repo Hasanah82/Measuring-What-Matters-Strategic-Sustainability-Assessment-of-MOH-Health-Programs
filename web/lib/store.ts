@@ -9,13 +9,18 @@ import { listUnsavedChanges, type UnsavedItem } from "./unsaved";
  * Safeguards:
  * - Only the tab holding the editing lock (see editLock.ts) can change
  *   anything: auto-save, Start new and Reset. Other tabs are read-only
- *   and simply show the latest saved version.
+ *   and simply show the latest saved version. Browsers without the lock
+ *   are view-only.
  * - As a second layer, every save, Start new and Reset first checks that
  *   the stored text is exactly the version this tab last read or wrote
  *   (each save has a unique saveId, each assessment a unique
  *   assessmentId). If not, nothing is written ("conflict").
  * - Saving is synchronous, so the last save when a tab is hidden or
- *   closed happens at once, while the tab still holds its lock.
+ *   closed is attempted at once, while the tab still holds its lock.
+ *   (The browser does not guarantee a closing tab finishes it.)
+ * - If a Start new or Reset finds the saved data changed while this tab
+ *   has unsaved changes, nothing is discarded: the tab goes to
+ *   "conflict" and keeps the changes on screen for review and copying.
  * - Nothing is written while loading, and an empty record never
  *   replaces saved work. Damaged or unreadable records are left as they
  *   are until the user confirms Start new or Reset.
@@ -110,7 +115,7 @@ export class AssessmentStore {
   }
 
   private get canEdit(): boolean {
-    return this.snap.access === "editing" || this.snap.access === "unprotected";
+    return this.snap.access === "editing";
   }
 
   private set(patch: Partial<Snapshot>) {
@@ -123,6 +128,15 @@ export class AssessmentStore {
     if (this.snap.status !== "loading") return;
     this.storage = this.getStorage();
     this.applyStored({ writable: this.storage ? isWritable(this.storage) : false });
+  }
+
+  /**
+   * Stops this tab editing at once (synchronously), before its lock is
+   * given up, so it cannot save after another tab may have taken over.
+   */
+  revokeEditing(): void {
+    this.clearTimer();
+    if (this.snap.access === "editing") this.set({ access: "checking" });
   }
 
   /** Called when the editing lock state changes. */
@@ -257,8 +271,15 @@ export class AssessmentStore {
     const stored = readRaw(this.storage);
     if (stored === undefined) return { ok: false, reason: "unavailable" };
     if (stored !== token || stored !== this.lastRaw) {
-      // Changed since the user looked: show the latest instead.
-      this.applyStored({ changeCount: this.snap.changeCount + 1 });
+      // Changed since the user looked. Never throw away unsaved typing:
+      // keep it on screen (conflict) for review; otherwise show the latest.
+      const changeCount = this.snap.changeCount + 1;
+      if (this.dirty) {
+        this.clearTimer();
+        this.set({ status: "conflict", changeCount });
+      } else {
+        this.applyStored({ changeCount });
+      }
       return { ok: false, reason: "changed" };
     }
     return { ok: true };
