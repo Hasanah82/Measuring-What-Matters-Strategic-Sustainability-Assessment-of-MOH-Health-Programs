@@ -49,9 +49,9 @@ Use a joint assessment approach, with the M&E officer operating the application 
   - Fields: programme name, programme owner (division), implementing agency, objectives, target population, intended outcomes, period covered, assessment date, assessment team.
 - **F2. Existing Programme Data:** As an M&E officer, I want to enter existing indicators, targets, achievements, expenditure and available outcome data, so that I can use existing evidence without duplicating reporting requirements.
   - **Indicators**, one row each: code, indicator, level (GMEC "Peringkat", for example PeKa Sihat), GMEC dimension, type (Indikator / Pelaporan), frequency, target, achievement, period, source, remarks, sustainability domain (one of the five in section 5), key indicator (yes/no), and **Target met?** (Yes / Partly / No / No data).
-  - Targets and achievements are **text**, shown exactly as entered (for example "95-110%"). The app never calculates anything from them.
+  - Targets and achievements are **text**, shown exactly as entered (for example "95-110%"). In V1 the app never calculates anything from them (see "Later versions (not V1)").
   - **Target met?** is chosen by the assessment team for each indicator. It is never added up into a total, percentage, rating or score. "No data" is an evidence gap, not poor performance.
-  - **Expenditure**, one row per year: year, budget allocated, actual spending, of which OPEX, of which CAPEX, source, remarks. Figures are shown exactly as entered, with no calculations.
+  - **Expenditure**, one row per financial year or reporting period: financial year / reporting period, budget allocated, actual spending, of which OPEX, of which CAPEX, source, remarks. Figures are shown exactly as entered, with no calculations in V1.
 - **F3. Guided Assessment:** As an M&E officer, I want to answer guided questions together with the programme owner, so that we can assess sustainability beyond conventional performance indicators.
   - Each domain's page shows the indicators linked to that domain as supporting evidence.
 - **F4. Evidence and Gaps:** As an M&E officer, I want to document supporting evidence, findings, implementation challenges and missing information, so that sustainability concerns can be identified.
@@ -137,3 +137,20 @@ Internal GMEC files (for example the GMEC indicator list) are never committed to
 - The application can be deployed and accessed through Vercel.
 
 The priority is a functional end-to-end assessment workflow, not a full-scale enterprise system.
+
+## 9. Later versions (not V1)
+
+**Programme performance and financial calculations.** A later version may calculate programme measures from entered figures, for example:
+- HS2 completion rate = HS2 / HS1 × 100;
+- GP active participation rate;
+- screening target achievement;
+- budget utilisation;
+- OPEX as a proportion of total expenditure;
+- cost per beneficiary.
+
+These are programme monitoring measures, **not** sustainability assessment scores. Each formula must be defined and approved by Dr Hasanah before it is built. Formulas are never invented (CLAUDE.md, house rule 5). Calculated values:
+- are always shown as **calculated**, with their formula and inputs, next to the original reported figures, which are kept exactly as entered;
+- show "cannot be calculated" with a reason when data is missing or a denominator is zero;
+- **never** set an assessment response, a summary grouping, "Target met?" or a recommendation.
+
+This needs a new saved-record version (version 2), which upgrades version 1 saves automatically. See ARCHITECTURE.md, "Future calculations". **None of this is in V1.**

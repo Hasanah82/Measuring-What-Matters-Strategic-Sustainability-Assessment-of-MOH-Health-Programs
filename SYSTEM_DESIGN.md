@@ -73,7 +73,7 @@ The book's rule is *"nothing in the browser is a security control"*. That matter
 
 | Rule | How it is enforced | Type |
 |---|---|---|
-| No score, total, rating or ranking anywhere | Summary logic produces groupings and counts only; automated tests check this | Code + test |
+| No sustainability score, rating or ranking, and no total, average or percentage of responses or "Target met?" results, anywhere | Summary logic produces groupings and counts only; automated tests check this. Programme performance calculations come only in a later version, with approved formulas (ARCHITECTURE.md section 8) | Code + test |
 | Missing evidence is shown as a finding, not poor performance | Summary logic and screen wording | Code |
 | A draft file must be a valid assessment before it opens | Shape check with **Zod**, a version check, and a size limit (1 MB). The file is read as data only, never run | Code + test |
 | An indicator CSV file must be valid before it is used | Size and row limits, the GMEC heading row, and a shape check with **Zod** on every row. Read as data only, never run, never uploaded | Code + test |
