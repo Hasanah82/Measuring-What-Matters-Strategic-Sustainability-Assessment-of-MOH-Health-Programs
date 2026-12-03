@@ -18,6 +18,8 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 1. **Previews use a second Vercel project** (`mwm_v1_web`) pointing at the `web/` folder. The live project and link keep showing the prototype until Ticket 12. *Done in Ticket 1.*
 2. **Label wording:** "Illustrative, not official MOH data", everywhere. *Decided.*
 3. **Field lists:** the profile, indicator and expenditure fields in Tickets 2 and 3 are confirmed by Dr Hasanah. They can still be changed before Ticket 12 at little cost (the saved record has a version number). The next-step fields in Ticket 8 are still to confirm.
+5. **Calculations:** none in V1. Approved programme performance and financial formulas may come in a later version (BRIEF.md section 9, ARCHITECTURE.md section 8). No V1 ticket adds numerator, denominator, unit or formula fields.
+6. **Level ("Peringkat"):** its meaning in the GMEC monitoring template is still to be clarified. Until then, manually added indicators leave it blank. Ticket 4's PeKa Sihat filter relies on it and should be re-confirmed before Ticket 4 is built.
 4. **CSV layout for Ticket 4:** column headings, level spellings, GMEC dimensions and their suggested domains were supplied by Dr Hasanah (headings and spellings only, not the internal file). They are listed in Ticket 4. *Decided.*
 
 ## Overview
@@ -103,20 +105,21 @@ The V1 app from [BRIEF.md](./BRIEF.md), split into small tickets (course book 4.
 
 **Acceptance criteria**
 - **Indicators table:** add, edit and remove rows. Fields (confirmed):
-  - code, indicator, **level** (GMEC "Peringkat", for example PeKa Sihat), GMEC dimension, type (*Indikator* / *Pelaporan*), frequency, target, achievement, period, source, remarks;
+  - code, indicator, **level** (GMEC "Peringkat"; left blank for manually added indicators, pending clarification), GMEC dimension, type (*Indikator* / *Pelaporan*), frequency, target, achievement, period, source, remarks;
   - **sustainability domain**: one of the five domains (or not yet chosen);
   - **key indicator**: yes / no;
   - **Target met?**: Yes / Partly / No / No data (or not yet chosen). Chosen by the assessment team; the app never works it out.
 - Target and achievement are **free text** (for example "95-110%"), shown exactly as entered.
 - **Target met?** is shown **per indicator only** on this page. Nothing is added up. "No data" is described on screen as an evidence gap, not poor performance.
-- **Expenditure table:** one row per year. Fields (confirmed): year, budget allocated, actual spending, of which OPEX, of which CAPEX, source, remarks. Figures are shown exactly as entered; nothing is calculated (no totals, differences or percentages).
+- **Indicator layout:** a compact list (code, indicator, sustainability domain, key indicator, "Target met?"), opening one indicator at a time to edit all its fields; one card per indicator on narrow screens.
+- **Expenditure table:** one row per financial year or reporting period. Fields (confirmed): **"Financial year / Reporting period"** (free text, for example "2024" or "2024/2025"), budget allocated, actual spending, of which OPEX, of which CAPEX, source, remarks. Figures are shown exactly as entered; nothing is calculated (no totals, differences or percentages) in V1.
 - **Outcome data:** a free-text box for available outcome evidence and its source.
 - Removing a row asks first.
 - Everything is auto-saved and survives a refresh.
 - The tables are usable at tablet size (for example, one card per row on narrow screens).
 - Tests: indicator and expenditure rows save and load unchanged; text such as "95-110%" is kept exactly.
 
-**Out of scope:** CSV import (Ticket 4), calculated percentages or totals, charts, links to MOH systems, and any official GMEC indicator list or formula.
+**Out of scope:** CSV import (Ticket 4), calculated percentages or totals, numerator / denominator / unit / formula fields (a later version: ARCHITECTURE.md section 8), charts, links to MOH systems, and any official GMEC indicator list or formula.
 
 **Data touched:** The **indicators**, **expenditure** and **outcome data** parts of the record.
 
