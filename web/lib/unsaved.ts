@@ -53,14 +53,17 @@ function compareRows<T extends { id: string }>(
   current.forEach((row, i) => {
     const old = before.get(row.id);
     const rowName = name(row, i + 1);
+    let listedForThisRow = 0;
     for (const key of Object.keys(row) as (keyof T & string)[]) {
       if (key === "id" || key === "domainSuggested") continue;
       const value = row[key];
-      if (old ? old[key] !== value : value !== "" && value !== null && value !== false) {
+      // For a new row, anything entered or chosen counts, including an explicit "No" (false).
+      if (old ? old[key] !== value : value !== "" && value !== null) {
         items.push({ label: `${rowName}${old ? "" : " (new)"}: ${labels.get(key) ?? key}`, value: show(key, value) });
+        listedForThisRow++;
       }
     }
-    if (!old && items.every((it) => !it.label.startsWith(`${rowName} (new)`))) {
+    if (!old && listedForThisRow === 0) {
       items.push({ label: `${rowName} (new)`, value: "(added, nothing entered yet)" });
     }
   });

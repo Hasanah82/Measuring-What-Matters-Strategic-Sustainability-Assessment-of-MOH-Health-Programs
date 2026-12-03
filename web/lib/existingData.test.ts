@@ -76,3 +76,37 @@ describe("unsaved-changes list names rows clearly", () => {
     ]);
   });
 });
+
+describe("unsaved-changes list: new rows", () => {
+  it("lists an explicitly chosen 'No' for Key indicator on a new row", () => {
+    const saved = createEmptyAssessment(NOW);
+    const now = structuredClone(saved);
+    now.indicators.push({ ...newIndicator("i1"), keyIndicator: false });
+    expect(listUnsavedChanges(saved, now)).toEqual([{ label: "Indicator 1 (new): Key indicator", value: "No" }]);
+  });
+
+  it("never misses a new row that shares a code or period with another", () => {
+    const saved = createEmptyAssessment(NOW);
+    saved.indicators.push({ ...newIndicator("i1"), code: "DEMO-01" });
+    saved.expenditure.push({ ...newExpenditure("e1"), year: "2024" });
+    const now = structuredClone(saved);
+    now.indicators[0].target = "95-110%"; // changed existing DEMO-01
+    now.indicators.push({ ...newIndicator("i2"), code: "DEMO-01" }); // new row, same code, nothing else
+    now.indicators.push({ ...newIndicator("i3"), code: "DEMO-01" }); // and another
+    now.expenditure.push({ ...newExpenditure("e2"), year: "2024" }); // new row, same period
+    const items = listUnsavedChanges(saved, now);
+    expect(items.filter((i) => i.label === "Indicator DEMO-01 (new): Code")).toHaveLength(2);
+    expect(items).toContainEqual({ label: "Indicator DEMO-01: Target", value: "95-110%" });
+    expect(items).toContainEqual({ label: "Expenditure 2024 (new): Financial year / Reporting period", value: "2024" });
+  });
+
+  it("a new row with nothing entered is still listed", () => {
+    const saved = createEmptyAssessment(NOW);
+    const now = structuredClone(saved);
+    now.indicators.push(newIndicator("i1"), newIndicator("i2"));
+    expect(listUnsavedChanges(saved, now)).toEqual([
+      { label: "Indicator 1 (new)", value: "(added, nothing entered yet)" },
+      { label: "Indicator 2 (new)", value: "(added, nothing entered yet)" },
+    ]);
+  });
+});

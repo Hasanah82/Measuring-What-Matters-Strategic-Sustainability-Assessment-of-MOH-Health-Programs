@@ -367,6 +367,10 @@ try {
     (await p.getByText("2. Financial Sustainability").isVisible()));
   await addInd("DEMO-02", [["Indicator", "Made-up indicator two"], ["Target", "100%"], ["Target met?", "Yes"]]);
   check("only one indicator open at a time", (await p.locator('[id$="-details"]').count()) === 1);
+  await p.locator("summary", { hasText: "Remarks" }).last().click();
+  await p.getByLabel("Remarks").last().fill("Made-up remark");
+  await p.getByLabel("Remarks").last().fill("");
+  check("Remarks stay open after their text is cleared", await p.getByLabel("Remarks").last().isVisible());
   await p.getByRole("button", { name: "Done" }).click();
 
   // Expenditure: two periods.
@@ -433,6 +437,24 @@ try {
     (await ro.getByLabel("Target", { exact: true }).inputValue()) === "95-110%" && (await ro.getByLabel("Target", { exact: true }).isDisabled()) &&
     (await ro.getByLabel("Budget allocated").isDisabled()) && (await ro.getByLabel("Available outcome evidence").isDisabled()));
   await ro.close();
+
+  // Editing permission lost while a Remove question is open: it closes and nothing is removed.
+  await p.getByRole("button", { name: "Remove Indicator DEMO-01" }).click();
+  await p.getByText("Remove Indicator DEMO-01?").waitFor();
+  const other3 = await ctx.newPage();
+  await other3.goto(base + "/summary");
+  await other3.evaluate((k) => {
+    const r = JSON.parse(localStorage.getItem(k));
+    r.saveId = "changed-elsewhere-0003";
+    localStorage.setItem(k, JSON.stringify(r));
+  }, KEY);
+  await p.getByText("The saved assessment was changed somewhere else").waitFor();
+  check("Remove question closes when editing permission is lost",
+    (await p.getByText("Remove Indicator DEMO-01?").count()) === 0 && (await p.getByRole("button", { name: "Yes, remove it" }).count()) === 0);
+  check("...and nothing was removed", (await saved(p)).indicators.length === 1);
+  await other3.close();
+  await p.getByRole("button", { name: "Reload this page" }).click();
+  await p.getByLabel("Programme name").waitFor();
 
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));

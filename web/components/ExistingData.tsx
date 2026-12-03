@@ -53,6 +53,9 @@ export function ExistingData({ locked }: { locked: boolean }) {
   const [focusId, setFocusId] = useState<string | null>(null);
   const record = snap.record!;
 
+  // Editing permission lost (another tab, conflict): close any pending Remove question.
+  if (locked && removing) setRemoving(null);
+
   // Move the cursor into a newly added row once it is on screen.
   useEffect(() => {
     if (focusId) document.getElementById(focusId)?.focus();
@@ -78,7 +81,7 @@ export function ExistingData({ locked }: { locked: boolean }) {
   }
 
   function remove() {
-    if (!removing) return;
+    if (!removing || locked) return;
     const { kind, id } = removing;
     edit((a) => {
       if (kind === "indicator") a.indicators = a.indicators.filter((r) => r.id !== id);
@@ -370,6 +373,8 @@ function IndicatorEditor({
     );
   };
 
+  // Remarks start open if there is text; after that, only the user opens or closes them.
+  const [remarksOpen, setRemarksOpen] = useState(indicator.remarks !== "");
   const fields = INDICATOR_TEXT_FIELDS.filter((f) => f.key !== "remarks");
   const remarks = INDICATOR_TEXT_FIELDS.find((f) => f.key === "remarks")!;
 
@@ -466,7 +471,11 @@ function IndicatorEditor({
             </select>
           </div>
 
-          <details className="sm:col-span-2" open={indicator.remarks !== "" || undefined}>
+          <details
+            className="sm:col-span-2"
+            open={remarksOpen}
+            onToggle={(e) => setRemarksOpen(e.currentTarget.open)}
+          >
             <summary className="cursor-pointer text-sm font-medium text-slate-800">Remarks</summary>
             {textField({ ...remarks, label: "Remarks" })}
           </details>
