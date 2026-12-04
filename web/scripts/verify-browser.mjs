@@ -1,4 +1,4 @@
-// Real-browser checks for Measuring What Matters (Tickets 1, 2 and 3).
+// Real-browser checks for Measuring What Matters (Tickets 1 to 4).
 //
 // How to run (see README.md):
 //   npm run build && npm start          (in one terminal)
@@ -9,6 +9,9 @@
 // code 1 if anything fails.
 
 import { chromium } from "playwright";
+import { fileURLToPath } from "node:url";
+
+const SAMPLE_CSV = fileURLToPath(new URL("../test-fixtures/gmec-sample-made-up.csv", import.meta.url));
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 const KEY = "mwm.assessment";
@@ -456,10 +459,79 @@ try {
   await p.getByRole("button", { name: "Reload this page" }).click();
   await p.getByLabel("Programme name").waitFor();
 
+  // ---------- Ticket 4: import indicators from CSV (made-up file only) ----------
+  const fileInput = p.locator('input[type="file"]');
+  const before4 = await saved(p);
+  const choose = (files) => fileInput.setInputFiles(files);
+  await choose({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0xd8, 0x00]) });
+  await p.getByText("The file was not imported.").waitFor();
+  check("import: a photo is rejected with the CSV UTF-8 message, nothing changed",
+    (await p.getByText(/save it again as "CSV UTF-8/).isVisible()) && JSON.stringify((await saved(p)).indicators) === JSON.stringify(before4.indicators));
+  const longTarget = "x".repeat(501);
+  await choose({ name: "long.csv", mimeType: "text/csv", buffer: Buffer.from(
+    `DIMENSI,PERINGKAT,CODE,INDIKATOR/PELAPORAN,FREKUENSI PELAPORAN,JENIS PEMANTAUAN,SASARAN\r\n1. Kewangan,PeKa Sihat,CTH-01,Contoh (rekaan),Tahunan,Indikator,${longTarget}\r\n`) });
+  await p.getByText(/Row 2: SASARAN is too long \(501 characters; the limit is 500\)/).waitFor();
+  check("import: a too-long value names the row and column; nothing shortened or changed",
+    (await saved(p)).indicators.length === before4.indicators.length);
+
+  await choose(SAMPLE_CSV);
+  const q = p.getByRole("alertdialog");
+  await q.getByText("Import 7 PeKa Sihat indicators?").waitFor();
+  check("import question: counts kept and left-out rows",
+    (await q.getByText(/7\s*PeKa Sihat indicators were found/).isVisible()) && (await q.getByText(/5\s*rows for other levels/).isVisible()));
+  check("import question: says all current indicators (and team entries) will be replaced",
+    await q.getByText(/replace all 1 current indicator.*remarks, sustainability domains, key indicator choices and "Target met\?" answers/).isVisible());
+  check("import question: profile, expenditure and outcome evidence will not change",
+    await q.getByText("The programme profile, expenditure and outcome evidence will not change.", { exact: false }).isVisible());
+  await q.getByRole("button", { name: "Cancel" }).click();
+  check("import: Cancel changes nothing", JSON.stringify((await saved(p)).indicators) === JSON.stringify(before4.indicators));
+
+  // Safeguard: the list changes after the question appears -> question cancelled.
+  await choose(SAMPLE_CSV);
+  await p.getByText("Import 7 PeKa Sihat indicators?").waitFor();
+  await p.getByRole("button", { name: "Edit Indicator DEMO-01" }).click();
+  await p.getByLabel("Frequency").fill("Changed after the question appeared");
+  await p.getByText(/the import was cancelled\. Nothing was replaced/).waitFor();
+  check("import question cancelled when the indicator list changes; nothing replaced",
+    (await p.getByRole("button", { name: "Yes, replace and import" }).count()) === 0);
+  await p.getByRole("button", { name: "Done" }).click();
+  await p.getByText(savedRe).waitFor();
+  const beforeImport = await saved(p);
+
+  await choose(SAMPLE_CSV);
+  await p.getByRole("button", { name: "Yes, replace and import" }).click();
+  await p.getByText("7 indicators imported. Please check each suggested sustainability domain.").waitFor();
+  await p.getByText(savedRe).waitFor();
+  const after4 = await saved(p);
+  check("import: the 7 PeKa Sihat indicators replace the list (repeated codes kept)",
+    JSON.stringify(after4.indicators.map((i) => i.code)) === JSON.stringify(["CTH-01", "CTH-02", "CTH-02", "CTH-04", "CTH-05", "CTH-06", "CTH-07"]));
+  check("import: values exactly as written, incl. multi-line target with quotes",
+    after4.indicators[2].target === "≥ 80% skor kepuasan" && after4.indicators[5].target === 'Sasaran "A": 100%,\ntertakluk kepada "semakan"' &&
+    after4.indicators[1].level === "peka  sihat");
+  check("import: no Syarikat, SPM, HSOP or SPIKPA rows", !after4.indicators.some((i) => /SY-|SPM|HSOP|SPIKPA/.test(i.code)));
+  check("import: profile, expenditure and outcome evidence unchanged",
+    JSON.stringify([after4.profile, after4.expenditure, after4.outcomeEvidence, after4.outcomeSource, after4.domains]) ===
+    JSON.stringify([beforeImport.profile, beforeImport.expenditure, beforeImport.outcomeEvidence, beforeImport.outcomeSource, beforeImport.domains]));
+  check("import: suggested domains are marked as suggested", (await p.getByText("(suggested)").count()) === 4);
+  await p.getByRole("button", { name: "Edit Indicator CTH-01" }).click();
+  await p.getByLabel("Sustainability domain").selectOption({ label: "1. Sustained Outcomes" });
+  await p.getByRole("button", { name: "Done" }).click();
+  await p.getByText(savedRe).waitFor();
+  check("import: changing a suggested domain removes the 'suggested' mark",
+    (await p.getByText("(suggested)").count()) === 3 && (await saved(p)).indicators[0].domainSuggested === false);
+  await p.reload();
+  await p.getByLabel("Programme name").waitFor();
+  check("import: still there after refresh", (await saved(p)).indicators.length === 7 && (await p.locator("li").getByText("CTH-07", { exact: true }).isVisible()));
+  const ro4 = await ctx.newPage();
+  await ro4.goto(base + "/profile");
+  await ro4.getByText("This assessment is open for editing in another tab or window.").waitFor();
+  check("read-only tab: no Import button", (await ro4.getByRole("button", { name: "Import indicators from CSV" }).count()) === 0);
+  await ro4.close();
+
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));
   const nonGet = net.filter((r) => r.method !== "GET");
-  const leaks = net.filter((r) => (r.url + r.body).includes(MARK) || /PeKa|Made-up|95-110|1%2C200|Typed/.test(r.url + r.body));
+  const leaks = net.filter((r) => (r.url + r.body).includes(MARK) || /PeKa|Made-up|95-110|1%2C200|Typed|rekaan|CTH-0|Kewangan/.test(r.url + r.body));
   check("no requests to outside addresses", outside.length === 0, outside.map((r) => r.url).join(" "));
   check("no POST or other non-GET requests", nonGet.length === 0, nonGet.map((r) => `${r.method} ${r.url}`).join(" "));
   check("no assessment text in any URL or request body", leaks.length === 0, leaks.map((r) => r.url).join(" "));

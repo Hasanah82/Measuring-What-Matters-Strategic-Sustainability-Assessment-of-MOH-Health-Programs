@@ -16,6 +16,7 @@ import {
 import { DOMAINS } from "@/lib/framework";
 import { useAssessment } from "./AssessmentProvider";
 import { Confirm } from "./Confirm";
+import { CsvImport } from "./CsvImport";
 
 /**
  * Existing programme data (BRIEF.md F2): indicators, expenditure and
@@ -174,12 +175,13 @@ export function ExistingData({ locked }: { locked: boolean }) {
         </>
       )}
       {!locked && (
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap items-start gap-2">
           <button type="button" onClick={addIndicator} disabled={record.indicators.length >= MAX_INDICATORS} className={addButton}>
             Add indicator
           </button>
+          <CsvImport locked={locked} />
           {record.indicators.length >= MAX_INDICATORS && (
-            <p className="mt-1 text-sm text-slate-600">The maximum of {MAX_INDICATORS} indicators has been reached.</p>
+            <p className="basis-full text-sm text-slate-600">The maximum of {MAX_INDICATORS} indicators has been reached.</p>
           )}
         </div>
       )}
