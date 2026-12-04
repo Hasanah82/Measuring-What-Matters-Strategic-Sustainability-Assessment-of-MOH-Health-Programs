@@ -1,4 +1,4 @@
-// Real-browser checks for Measuring What Matters (Tickets 1 to 8).
+// Real-browser checks for Measuring What Matters (Tickets 1 to 9).
 //
 // How to run (see README.md):
 //   npm run build && npm start          (in one terminal)
@@ -646,7 +646,7 @@ try {
     (await p.getByLabel("Programme name").inputValue()) === "PeKa Sihat (demo)");
   for (const path of ["/", "/profile", "/assessment/1", "/assessment/3", "/assessment/5", "/summary", "/decision", "/report"]) {
     await p.goto(base + path);
-    await p.getByText(BANNER).waitFor();
+    await p.getByText(BANNER).first().waitFor();
   }
   check("demo banner on every page", true);
   await p.goto(base + "/");
@@ -825,6 +825,60 @@ try {
     (await ro8.locator('input[name="decision-option"][value="improve"]').isDisabled()) &&
     (await ro8.getByRole("button", { name: "Add next step" }).count()) === 0 && (await ro8.getByRole("button", { name: /^Remove/ }).count()) === 0);
   await ro8.close();
+
+  // ---------- Ticket 9: printable report (demo) ----------
+  await p.goto(base + "/");
+  await p.getByRole("button", { name: "Load PeKa Sihat demo" }).click();
+  await p.getByRole("button", { name: "Yes, load the demo" }).click();
+  await p.waitForURL(base + "/profile");
+  await p.goto(base + "/report");
+  await p.getByRole("heading", { name: "At a glance" }).waitFor();
+  const h2s = await p.locator("article h2").allInnerTexts();
+  check("report: sections in the approved order",
+    JSON.stringify(h2s) === JSON.stringify(["At a glance", "Programme profile", "Existing programme data", "Assessment findings by domain", "Proposed decision", "Annex: Full indicator list"]));
+  const rep = await p.locator("article").innerText();
+  check("report: title followed by the programme name, produced date, illustrative and demo labels",
+    rep.startsWith("This report reads your saved assessment") && rep.includes("Measuring What Matters: Sustainability Assessment Report\nPeKa Sihat (demo)") &&
+    rep.includes("Report produced:") && rep.includes("Illustrative, not official MOH data") && rep.includes("Demo: made-up PeKa Sihat example."));
+  const glance = await p.locator('section[aria-labelledby="r-glance"]').innerText();
+  check("report At a glance: option with description, justification and next steps",
+    glance.includes("Improve: Maintain the programme with targeted improvements to address identified findings.") &&
+    glance.includes("Screening reach and financial management are satisfactory") && glance.includes("Set up routine quarterly reporting"));
+  const existing = await p.locator('section[aria-labelledby="r-existing"]').innerText();
+  check("report: key indicators only in the main section, expenditure exactly as entered, no totals",
+    (await p.locator('section[aria-labelledby="r-existing"] li').count()) === 5 && existing.includes("RM 11,500,000") && !/total/i.test(existing));
+  const annex = await p.locator('section[aria-labelledby="r-annex"]').innerText();
+  check("report Annex: all 10 indicators grouped by domain, suggested domain marked",
+    (await p.locator('section[aria-labelledby="r-annex"] li').count()) === 10 && annex.includes("Suggested, not yet reviewed") &&
+    annex.indexOf("Domain 1: Sustained Outcomes") < annex.indexOf("Domain 5: Data, Learning and Adaptation") && annex.includes("Not linked to a domain"));
+  check("report findings: grouped by domain like the Summary, with the proposed note in the decision section",
+    (await p.locator('section[aria-labelledby="r-findings"] h3').count()) === 5 &&
+    (await p.locator('section[aria-labelledby="r-decision"]').innerText()).includes(NOTE8));
+  const repApp = (await p.locator("article h1, article h2, article h3, article h4, article dt, article th").allInnerTexts()).join(" | ");
+  check("report: no score, total, percentage, rating, ranking or verdict in the app's own text",
+    !/score|total|average|percent|rating|rank|verdict|overall/i.test(repApp));
+  await p.emulateMedia({ media: "print" });
+  const hidden = await p.evaluate(() => {
+    const isHidden = (el) => !el || getComputedStyle(el).display === "none";
+    const btn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Print / Save as PDF"));
+    return {
+      header: isHidden(document.querySelector("body > header")),
+      steps: isHidden(document.querySelector('nav[aria-label="Assessment steps"]')),
+      button: isHidden(btn?.parentElement),
+      article: !isHidden(document.querySelector("article")),
+    };
+  });
+  check("print mode: app header, step bar and buttons hidden; the report remains", hidden.header && hidden.steps && hidden.button && hidden.article);
+  const pdf = await p.pdf({ preferCSSPageSize: true, printBackground: true });
+  // A4 is 595 x 842 points; the PDF writes it as e.g. "594.95996 841.91998".
+  const boxes = [...pdf.toString("latin1").matchAll(/\/MediaBox \[0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)\]/g)];
+  check("report saves as an A4 PDF (every page A4 portrait)",
+    pdf.length > 10000 && boxes.length > 1 && boxes.every((m) => Math.abs(+m[1] - 595) < 1 && Math.abs(+m[2] - 842) < 1));
+  await p.emulateMedia({ media: "screen" });
+  check("report: no sideways overflow at A4 print width", await p.evaluate(() => {
+    const a = document.querySelector("article");
+    return a.scrollWidth <= a.clientWidth + 1;
+  }));
 
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));
