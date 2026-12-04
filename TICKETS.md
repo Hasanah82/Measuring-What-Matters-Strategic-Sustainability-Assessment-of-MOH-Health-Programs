@@ -414,6 +414,7 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
   - extend browser checks for data preservation when changing the option, and for removing a recommendation (including Cancel);
   - return keyboard focus to the option radio group after *Clear choice*;
   - make clear in the unsaved-changes list that recommendations are numbered by position (for example after one is removed).
+- **Report improvements** (from the Ticket 9 review, non-blocking): six findings accepted as non-blocking by Dr Hasanah. *Details to be added from the review text.*
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 

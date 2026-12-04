@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createEmptyAssessment } from "./assessment";
 import { createDemoAssessment } from "./demo";
 import { newIndicator } from "./existingData";
-import { REPORT_FOOTER, REPORT_TITLE, indicatorsByDomain, keyIndicators } from "./report";
+import { REPORT_FOOTER, REPORT_TITLE, indicatorsByDomain, keyIndicators, reportPrintBlock } from "./report";
 
 const NOW = new Date("2026-12-04T09:00:00.000Z");
 let n = 0;
@@ -54,6 +54,15 @@ describe("printed footer", () => {
     const css = readFileSync(join(__dirname, "..", "app", "globals.css"), "utf8");
     expect(css).toContain(`content: "${REPORT_FOOTER}";`);
     expect(css).toMatch(/@page\s*{[^}]*size: A4 portrait;/);
+  });
+});
+
+describe("printing only saved, non-conflicting data (Ticket 9 must-fix)", () => {
+  it("allows printing only when everything on screen is saved and there is no conflict", () => {
+    expect(reportPrintBlock("ready", false)).toBeNull();
+    expect(reportPrintBlock("ready", true)).toBe("unsaved");
+    expect(reportPrintBlock("conflict", false)).toBe("conflict");
+    expect(reportPrintBlock("conflict", true)).toBe("conflict");
   });
 });
 

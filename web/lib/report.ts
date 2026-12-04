@@ -40,3 +40,17 @@ export function domainName(domain: DomainNumber | null): string {
   if (domain === null) return "Not linked to a domain";
   return `${domain}. ${DOMAINS.find((d) => d.number === domain)!.name}`;
 }
+
+export type PrintBlock = null | "conflict" | "unsaved";
+
+/**
+ * The report may only be printed when what is on screen is exactly the
+ * saved assessment: no unsaved changes (for example after a failed save)
+ * and no conflict with another tab. Otherwise a printout could show
+ * information that is not saved, or does not match the saved version.
+ */
+export function reportPrintBlock(status: string, hasUnsavedChanges: boolean): PrintBlock {
+  if (status === "conflict") return "conflict";
+  if (hasUnsavedChanges) return "unsaved";
+  return null;
+}

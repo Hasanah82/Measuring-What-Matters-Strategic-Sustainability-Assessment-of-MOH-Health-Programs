@@ -6,7 +6,7 @@ import type { Assessment, Indicator } from "@/lib/assessment";
 import { DECISION_OPTIONS, PROPOSED_NOTE } from "@/lib/decision";
 import { DEMO_BANNER } from "@/lib/demo";
 import { PROFILE_FIELDS } from "@/lib/profileFields";
-import { REPORT_FOOTER, REPORT_TITLE, domainName, indicatorsByDomain, keyIndicators } from "@/lib/report";
+import { REPORT_FOOTER, REPORT_TITLE, domainName, indicatorsByDomain, keyIndicators, reportPrintBlock, type PrintBlock } from "@/lib/report";
 import { ILLUSTRATIVE_LABEL } from "@/lib/steps";
 import { summarise } from "@/lib/summary";
 import { formatDateTime, useAssessment } from "./AssessmentProvider";
@@ -23,7 +23,7 @@ const sectionClass = "mt-8 break-before-auto";
 const h2Class = "border-b border-slate-300 pb-1 text-xl font-semibold text-slate-900 break-after-avoid";
 
 export function ReportPage() {
-  const { snap } = useAssessment();
+  const { store, snap } = useAssessment();
   const record = snap.status === "ready" || snap.status === "conflict" ? snap.record : null;
 
   if (snap.status === "loading" || snap.access === "checking") {
@@ -40,10 +40,48 @@ export function ReportPage() {
       </section>
     );
   }
-  return <Report record={record} />;
+  const block = reportPrintBlock(snap.status, store.hasUnsavedChanges());
+  return (
+    <>
+      {block && <NotPrintable block={block} />}
+      <Report
+        record={record}
+        block={block}
+        onPrint={() => {
+          // Save any pending typing first; print only if everything is saved.
+          store.flush();
+          if (reportPrintBlock(store.getSnapshot().status, store.hasUnsavedChanges()) === null) window.print();
+        }}
+      />
+    </>
+  );
 }
 
-function Report({ record }: { record: Assessment }) {
+const BLOCK_TEXT: Record<Exclude<PrintBlock, null>, string> = {
+  conflict:
+    "This report cannot be printed now: the saved assessment was changed in another tab or window, so what is shown here may not match it. Use the message at the top of the page to review and copy any unsaved changes, then reload to print the latest saved version.",
+  unsaved:
+    "This report cannot be printed now: some changes in this tab are not saved, so a printout would include information that is not saved. Use 'Try again' in the message at the top of the page; printing is available again once everything is saved.",
+};
+
+/** Shown instead of printing when the screen does not match the saved assessment. */
+function NotPrintable({ block }: { block: Exclude<PrintBlock, null> }) {
+  return (
+    <>
+      <div role="alert" className="mb-6 rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-900 print:hidden">
+        <p className="font-semibold">Printing is not available.</p>
+        <p className="mt-1">{BLOCK_TEXT[block]}</p>
+      </div>
+      {/* If someone prints anyway (for example Ctrl+P), only this notice is printed. */}
+      <p className="hidden text-sm print:block">
+        This report was not printed because the assessment on screen had unsaved or conflicting changes. Please print
+        again once everything is saved.
+      </p>
+    </>
+  );
+}
+
+function Report({ record, block, onPrint }: { record: Assessment; block: PrintBlock; onPrint: () => void }) {
   const [producedAt] = useState(() => new Date().toISOString());
   const p = record.profile;
   const option = DECISION_OPTIONS.find((o) => o.id === record.decision.option);
@@ -51,7 +89,7 @@ function Report({ record }: { record: Assessment }) {
   const keys = keyIndicators(record);
 
   return (
-    <article className="text-slate-900">
+    <article className={`text-slate-900 ${block ? "print:hidden" : ""}`}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="text-sm text-slate-600">
           This report reads your saved assessment. Printing uses your browser&apos;s print window; nothing is sent
@@ -59,8 +97,9 @@ function Report({ record }: { record: Assessment }) {
         </p>
         <button
           type="button"
-          onClick={() => window.print()}
-          className="rounded-md bg-teal-800 px-4 py-2 text-sm font-medium text-white hover:bg-teal-900"
+          onClick={onPrint}
+          disabled={block !== null}
+          className="rounded-md bg-teal-800 px-4 py-2 text-sm font-medium text-white hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Print / Save as PDF
         </button>

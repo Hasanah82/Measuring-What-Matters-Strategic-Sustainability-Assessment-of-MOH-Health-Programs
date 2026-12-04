@@ -880,6 +880,44 @@ try {
     return a.scrollWidth <= a.clientWidth + 1;
   }));
 
+  // Ticket 9 must-fix: never print unsaved or conflicting data.
+  await p.goto(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
+  await p.evaluate(() => { window.__failNow = true; });
+  await p.getByLabel("Objectives").fill(`Unsaved text that must not be printed ${MARK}`);
+  await p.getByText("Not saved: this browser's storage is full.").waitFor();
+  await p.locator("body > header").getByRole("link", { name: "Report" }).click();
+  await p.waitForURL(base + "/report");
+  await p.getByText("Printing is not available.").waitFor();
+  check("report with unsaved changes: Print / Save as PDF is switched off, with an explanation",
+    (await p.getByRole("button", { name: "Print / Save as PDF" }).isDisabled()) && (await p.getByText(/some changes in this tab are not saved/).isVisible()));
+  await p.emulateMedia({ media: "print" });
+  const unsavedPdf = (await p.pdf({ preferCSSPageSize: true })).toString("latin1");
+  const printedVisible = await p.evaluate(() => getComputedStyle(document.querySelector("article")).display !== "none");
+  check("report with unsaved changes: printing anyway (Ctrl+P) shows only the notice, not the report",
+    !printedVisible && (await p.getByText("This report was not printed because the assessment on screen had unsaved or conflicting changes.", { exact: false }).isVisible()));
+  await p.emulateMedia({ media: "screen" });
+  check("report with unsaved changes: the PDF is a single short notice page", (unsavedPdf.match(/\/Type\s*\/Page\b/g) ?? []).length === 1);
+  await p.evaluate(() => { window.__failNow = false; });
+  await p.getByRole("button", { name: "Try again" }).click();
+  await p.getByText("Printing is not available.").waitFor({ state: "detached" });
+  check("once saved, printing is available again", !(await p.getByRole("button", { name: "Print / Save as PDF" }).isDisabled()));
+  // Conflict: another writer changes the saved assessment.
+  const w9 = await ctx.newPage();
+  await w9.goto(base + "/summary");
+  await w9.evaluate((k) => {
+    const r = JSON.parse(localStorage.getItem(k));
+    r.saveId = "changed-elsewhere-0009";
+    localStorage.setItem(k, JSON.stringify(r));
+  }, KEY);
+  await w9.close();
+  await p.getByText(/saved assessment was changed in another tab or window, so what is shown here may not match it/).waitFor();
+  check("report in conflict: Print / Save as PDF is switched off", await p.getByRole("button", { name: "Print / Save as PDF" }).isDisabled());
+  await p.getByRole("button", { name: "Reload this page" }).click();
+  if (await p.getByRole("button", { name: "Yes, discard and reload" }).count()) await p.getByRole("button", { name: "Yes, discard and reload" }).click();
+  await p.getByRole("heading", { name: "At a glance" }).waitFor();
+  check("after reload: the latest saved version can be printed", !(await p.getByRole("button", { name: "Print / Save as PDF" }).isDisabled()));
+
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));
   const nonGet = net.filter((r) => r.method !== "GET");
