@@ -10,7 +10,7 @@ export function DemoBanner() {
   return (
     <p
       role="note"
-      className="border-b-2 border-violet-400 bg-violet-100 px-4 py-2 text-center text-sm font-semibold text-violet-950"
+      className="print:hidden border-b-2 border-violet-400 bg-violet-100 px-4 py-2 text-center text-sm font-semibold text-violet-950"
     >
       {DEMO_BANNER}
     </p>
