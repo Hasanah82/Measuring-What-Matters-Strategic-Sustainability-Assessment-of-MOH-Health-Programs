@@ -1,4 +1,4 @@
-// Real-browser checks for Measuring What Matters (Tickets 1 to 7).
+// Real-browser checks for Measuring What Matters (Tickets 1 to 8).
 //
 // How to run (see README.md):
 //   npm run build && npm start          (in one terminal)
@@ -743,6 +743,88 @@ try {
   await p.setViewportSize({ width: 768, height: 1000 });
   check("summary at tablet width: no sideways scrolling", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await p.setViewportSize({ width: 1280, height: 800 });
+
+  // ---------- Ticket 8: Decision and recommendations ----------
+  const NOTE8 = "This is a proposed recommendation. It does not replace professional judgement or authorised management decisions.";
+  await p.goto(base + "/decision");
+  await p.getByText(NOTE8).waitFor();
+  check("decision (demo): the 'proposed recommendation' note is shown", true);
+  check("decision (demo): Improve, justification, 5 recommendations and 4 next steps shown",
+    (await p.locator('input[name="decision-option"][value="improve"]').isChecked()) &&
+    (await p.locator("#decision-justification").inputValue()).startsWith("Screening reach and financial management") &&
+    (await p.locator('textarea[id^="rec-"]').count()) === 5 && (await p.locator('textarea[id$="-action"]').count()) === 4);
+  const gaps = await p.locator('section[aria-labelledby="evidence-gaps-reminder"]').innerText();
+  check("decision reminder: evidence gaps per domain only (Insufficient evidence, No data, unanswered)",
+    gaps.includes('Domain 5: Data, Learning and Adaptation\nNumber of questions answered "Insufficient evidence": 1 · Number of indicators marked "No data": 2 · Number of questions not yet answered: 1') &&
+    gaps.includes("Assessment Summary"));
+  check("decision reminder: no strengths, concerns, totals or verdict",
+    !/strength|concern|area for attention|total|overall|score|verdict/i.test(gaps));
+  check("decision: working descriptions shown as approved",
+    (await p.getByText("Maintain the programme with targeted improvements to address identified findings.").isVisible()) &&
+    (await p.getByText("Working descriptions for this toolkit, not official MOH definitions or decision criteria.").isVisible()));
+  const before8 = (await saved(p)).decision;
+  await p.getByRole("button", { name: "Clear choice" }).click();
+  await p.getByText(savedRe).waitFor();
+  const cleared = (await saved(p)).decision;
+  check("Clear choice removes only the option; justification, recommendations and next steps kept",
+    cleared.option === null && cleared.justification === before8.justification &&
+    JSON.stringify(cleared.recommendations) === JSON.stringify(before8.recommendations) &&
+    JSON.stringify(cleared.nextSteps) === JSON.stringify(before8.nextSteps));
+  await p.locator('input[name="decision-option"][value="redesign"]').check();
+  await p.getByText(savedRe).waitFor();
+  check("changing the option keeps the other text", (await saved(p)).decision.justification === before8.justification);
+
+  // Ticket 8 "How you'll check it", on a fresh assessment.
+  await p.goto(base + "/");
+  await p.getByRole("button", { name: "Start new assessment" }).click();
+  await p.getByRole("button", { name: "Yes, start new" }).click();
+  await p.waitForURL(base + "/profile");
+  await p.goto(base + "/decision");
+  await p.getByText(NOTE8).waitFor();
+  check("new assessment: no option pre-selected, nothing filled in",
+    (await p.locator('input[name="decision-option"]:checked').count()) === 0 && (await p.getByText("No option chosen yet.").isVisible()) &&
+    (await p.getByText("No recommendations added yet.").isVisible()) && (await p.getByText("No next steps added yet.").isVisible()));
+  check("justification guidance note shown",
+    await p.getByText("Explain the rationale for the proposed option: the relevant findings, any evidence limitations, and wider considerations", { exact: false }).isVisible());
+  await p.locator('input[name="decision-option"][value="improve"]').check();
+  await p.locator("#decision-justification").fill(`Made-up justification ${MARK}`);
+  for (const [action, who, when] of [["Made-up action one", "M&E officer", "Next quarter"], ["Made-up action two", "Programme manager", "Within 6 months"]]) {
+    await p.getByRole("button", { name: "Add next step" }).click();
+    const box = p.locator('textarea[id$="-action"]').last();
+    check(`new next step: cursor starts in Action (${action})`, await box.evaluate((el) => el === document.activeElement));
+    await box.fill(action);
+    await p.getByLabel("Responsible (role or designation)").last().fill(who);
+    await p.getByLabel("Timeframe").last().fill(when);
+  }
+  await p.getByRole("button", { name: "Add recommendation" }).click();
+  await p.locator("#rec-0").fill("Made-up recommendation");
+  await p.getByText(savedRe).waitFor();
+  await p.reload();
+  await p.getByText(NOTE8).waitFor();
+  const d8 = (await saved(p)).decision;
+  check("after refresh: Improve, justification, two next steps and the recommendation are still there",
+    d8.option === "improve" && d8.justification === `Made-up justification ${MARK}` && d8.nextSteps.length === 2 &&
+    d8.nextSteps[1].responsible === "Programme manager" && d8.recommendations[0] === "Made-up recommendation" &&
+    (await p.locator('input[name="decision-option"][value="improve"]').isChecked()));
+  await p.getByRole("button", { name: "Remove next step 1" }).click();
+  check("removing a next step asks first", await p.getByText("Remove next step 1?").isVisible());
+  await p.getByRole("button", { name: "Cancel" }).click();
+  await p.getByRole("button", { name: "Remove next step 1" }).click();
+  await p.getByRole("button", { name: "Yes, remove it" }).click();
+  await p.getByText(savedRe).waitFor();
+  check("confirmed removal removes only that next step", (await saved(p)).decision.nextSteps.map((x) => x.action).join() === "Made-up action two");
+  await p.setViewportSize({ width: 768, height: 1000 });
+  check("decision page at tablet width: no sideways scrolling", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await p.setViewportSize({ width: 1280, height: 800 });
+  const ro8 = await ctx.newPage();
+  await ro8.goto(base + "/decision");
+  await ro8.getByText("This assessment is open for editing in another tab or window.").waitFor();
+  await ro8.getByText(NOTE8).waitFor();
+  check("read-only tab: decision visible but locked, no Add or Remove buttons",
+    (await ro8.locator('input[name="decision-option"][value="improve"]').isChecked()) &&
+    (await ro8.locator('input[name="decision-option"][value="improve"]').isDisabled()) &&
+    (await ro8.getByRole("button", { name: "Add next step" }).count()) === 0 && (await ro8.getByRole("button", { name: /^Remove/ }).count()) === 0);
+  await ro8.close();
 
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));
