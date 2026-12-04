@@ -9,7 +9,7 @@ export function StepBar() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Assessment steps" className="border-b border-slate-200 bg-white">
+    <nav aria-label="Assessment steps" className="border-b border-slate-200 bg-white print:hidden">
       <ol className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-3 text-sm">
         {STEPS.map((step, i) => {
           const section = "/" + step.href.split("/")[1];

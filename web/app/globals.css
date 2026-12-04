@@ -22,3 +22,21 @@ button:focus-visible {
 header a:focus-visible {
   outline-color: #ffffff;
 }
+
+/* Printing (the report): A4 portrait, the approved footer on every page.
+   The app's header, step bar, banners and buttons are hidden with print:hidden. */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 15mm 12mm 18mm;
+    @bottom-center {
+      content: "Proposed recommendation, not an authorised decision. Illustrative, not official MOH data. Handle according to MOH document rules.";
+      font-family: system-ui, Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #333;
+    }
+  }
+  thead {
+    display: table-header-group; /* repeat table headings on each page */
+  }
+}
