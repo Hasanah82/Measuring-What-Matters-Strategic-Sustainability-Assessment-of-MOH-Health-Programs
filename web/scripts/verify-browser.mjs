@@ -1,4 +1,4 @@
-// Real-browser checks for Measuring What Matters (Tickets 1 to 5).
+// Real-browser checks for Measuring What Matters (Tickets 1 to 6).
 //
 // How to run (see README.md):
 //   npm run build && npm start          (in one terminal)
@@ -611,6 +611,79 @@ try {
     (await ro5.locator('input[name="q-1.1-response"][value="supported"]').isDisabled()) &&
     (await ro5.getByLabel("Supporting evidence").first().isDisabled()));
   await ro5.close();
+
+  // ---------- Ticket 6: PeKa Sihat demo (fictional) ----------
+  const BANNER = "Demo: made-up PeKa Sihat example. Illustrative, not official MOH data.";
+  await p.goto(base + "/");
+  await p.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  await p.getByRole("button", { name: "Load PeKa Sihat demo" }).click();
+  check("demo: asks before replacing existing work", await p.getByText("Load the PeKa Sihat demo?").isVisible());
+  await p.getByRole("button", { name: "Cancel" }).click();
+  check("demo: Cancel keeps the existing assessment", (await saved(p)).isDemo === false && (await p.getByText(BANNER).count()) === 0);
+
+  // A question that is out of date (saved data changed meanwhile) replaces nothing.
+  await p.getByRole("button", { name: "Load PeKa Sihat demo" }).click();
+  const changed6 = await p.evaluate((k) => {
+    const r = JSON.parse(localStorage.getItem(k));
+    r.saveId = `changed-before-demo-${Math.random()}`;
+    localStorage.setItem(k, JSON.stringify(r));
+    return localStorage.getItem(k);
+  }, KEY);
+  await p.getByRole("button", { name: "Yes, load the demo" }).click();
+  await p.getByText(/nothing was replaced or deleted/).waitFor();
+  check("demo: an out-of-date question replaces nothing", (await raw(p)) === changed6);
+
+  await p.getByRole("button", { name: "Load PeKa Sihat demo" }).click();
+  await p.getByRole("button", { name: "Yes, load the demo" }).click();
+  await p.waitForURL(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
+  const d6 = await saved(p);
+  check("demo: loaded and saved, marked as demo, 10 DEMO indicators",
+    d6.isDemo === true && d6.profile.programmeName === "PeKa Sihat (demo)" && d6.indicators.length === 10 &&
+    (await p.getByLabel("Programme name").inputValue()) === "PeKa Sihat (demo)");
+  for (const path of ["/", "/profile", "/assessment/1", "/assessment/3", "/assessment/5", "/summary", "/decision", "/report"]) {
+    await p.goto(base + path);
+    await p.getByText(BANNER).waitFor();
+  }
+  check("demo banner on every page", true);
+  await p.goto(base + "/");
+  await p.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  check("Home marks the saved assessment as Demo (made-up)", await p.getByText("Demo (made-up)").isVisible());
+  await p.goto(base + "/assessment/1");
+  await p.getByText("Question 1.1:").waitFor();
+  check("demo Domain 1: linked DEMO-03 and DEMO-04, answers filled",
+    (await p.locator("#linked-indicators + p + ul").getByText("DEMO-03").isVisible()) &&
+    (await p.locator("#linked-indicators + p + ul").getByText("DEMO-04").isVisible()) &&
+    (await p.locator('input[name="q-1.2-response"][value="not_supported"]').isChecked()));
+  await p.goto(base + "/assessment/5");
+  await p.getByText("Question 5.3:").waitFor();
+  check("demo Domain 5: question 5.3 left unanswered; No data indicators shown as evidence gaps",
+    (await p.locator('input[name="q-5.3-response"]:checked').count()) === 0 &&
+    (await p.getByText("No data (evidence gap)").first().isVisible()));
+  await p.goto(base + "/assessment/3");
+  await p.getByText("Question 3.3:").waitFor();
+  check("demo Domain 3: 3.3 Not applicable; DEMO-06 still marked as suggested elsewhere",
+    await p.locator('input[name="q-3.3-response"][value="not_applicable"]').isChecked());
+  const ro6 = await ctx.newPage();
+  await ro6.goto(base + "/");
+  await ro6.getByText("This assessment is open for editing in another tab or window.").waitFor();
+  check("read-only tab: banner shown, no Load demo button",
+    (await ro6.getByText(BANNER).isVisible()) && (await ro6.getByRole("button", { name: "Load PeKa Sihat demo" }).count()) === 0);
+  await ro6.close();
+  await p.goto(base + "/");
+  await p.getByRole("button", { name: "Start new assessment" }).click();
+  await p.getByRole("button", { name: "Yes, start new" }).click();
+  await p.waitForURL(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
+  check("Start new after the demo: banner gone, ordinary assessment", (await p.getByText(BANNER).count()) === 0 && (await saved(p)).isDemo === false);
+  await p.goto(base + "/");
+  await p.getByRole("button", { name: "Reset" }).click();
+  await p.getByRole("button", { name: "Yes, delete it" }).click();
+  await p.getByText("There is no saved assessment in this browser.").waitFor();
+  await p.getByRole("button", { name: "Load PeKa Sihat demo" }).click();
+  await p.waitForURL(base + "/profile");
+  await p.getByText(BANNER).waitFor();
+  check("with no saved work, the demo loads straight away (nothing to replace)", (await saved(p)).isDemo === true);
 
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));

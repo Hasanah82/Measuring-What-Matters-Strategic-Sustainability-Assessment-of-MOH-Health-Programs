@@ -538,3 +538,53 @@ describe("replacing the indicator list (CSV import)", () => {
   });
 });
 
+describe("loading the PeKa Sihat demo", () => {
+  it("replaces an empty browser with the demo, saved and marked as demo", () => {
+    const storage = new FakeStorage();
+    const s = tab(storage, "editing");
+    expect(s.loadDemo(s.currentToken())).toEqual({ ok: true });
+    expect(storage.saved().isDemo).toBe(true);
+    expect(storage.saved().indicators).toHaveLength(10);
+  });
+
+  it("replaces existing work only for the exact version confirmed", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    const token = s.currentToken();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Changed elsewhere")));
+    expect(s.loadDemo(token)).toEqual({ ok: false, reason: "changed" });
+    expect(storage.saved().profile.programmeName).toBe("Changed elsewhere");
+  });
+
+  it("keeps unsaved typing (conflict) instead of discarding it", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    storage.failWrites = "quota";
+    s.update((a) => (a.profile.objectives = "Unsaved typing"));
+    s.flush();
+    const token = s.currentToken();
+    storage.failWrites = false;
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Changed elsewhere")));
+    expect(s.loadDemo(token)).toEqual({ ok: false, reason: "changed" });
+    expect(s.getSnapshot().status).toBe("conflict");
+    expect(s.getSnapshot().record?.profile.objectives).toBe("Unsaved typing");
+  });
+
+  it("is not possible from a read-only tab", () => {
+    const storage = new FakeStorage();
+    const s = tab(storage, "waiting");
+    expect(s.loadDemo(s.currentToken())).toEqual({ ok: false, reason: "not-allowed" });
+    expect(storage.raw()).toBeNull();
+  });
+
+  it("Start new afterwards gives an ordinary (non-demo) assessment", () => {
+    const storage = new FakeStorage();
+    const s = tab(storage, "editing");
+    s.loadDemo(s.currentToken());
+    s.startNew(s.currentToken());
+    expect(storage.saved().isDemo).toBe(false);
+  });
+});
+

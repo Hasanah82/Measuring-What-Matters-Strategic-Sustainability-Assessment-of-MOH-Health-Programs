@@ -12,7 +12,7 @@ const primary = `${button} bg-teal-800 text-white hover:bg-teal-900`;
 const secondary = `${button} border border-slate-300 bg-white text-slate-800 hover:bg-slate-100`;
 
 /** What the user saw when they opened an "Are you sure?" box. */
-type Pending = { kind: "new" | "reset"; token: string | null; changeCount: number };
+type Pending = { kind: "new" | "reset" | "demo"; token: string | null; changeCount: number };
 
 const FAILED: Record<Exclude<ActionResult, { ok: true }>["reason"], string> = {
   changed:
@@ -37,9 +37,10 @@ export function HomeView() {
     setPending({ kind, token: store.currentToken(), changeCount: snap.changeCount });
   }
 
-  function run(action: "new" | "reset", token: string | null) {
+  function run(action: Pending["kind"], token: string | null) {
     setPending(null);
-    const result = action === "new" ? store.startNew(token) : store.reset(token);
+    const result =
+      action === "new" ? store.startNew(token) : action === "demo" ? store.loadDemo(token) : store.reset(token);
     if (!result.ok) {
       setMessage(
         result.reason === "changed" && store.getSnapshot().status === "conflict"
@@ -47,7 +48,7 @@ export function HomeView() {
           : FAILED[result.reason],
       );
     }
-    else if (action === "new") router.push("/profile");
+    else if (action === "new" || action === "demo") router.push("/profile");
   }
 
   const name = snap.record?.profile.programmeName.trim();
@@ -95,14 +96,24 @@ export function HomeView() {
         {snap.status === "empty" && snap.access !== "checking" && (
           <div className="rounded-md border border-slate-200 bg-white p-4">
             <p className="text-slate-700">There is no saved assessment in this browser.</p>
-            <button
-              type="button"
-              disabled={!canEdit}
-              onClick={() => run("new", store.currentToken())}
-              className={`${primary} mt-3`}
-            >
-              Start new assessment
-            </button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={!canEdit}
+                onClick={() => run("new", store.currentToken())}
+                className={primary}
+              >
+                Start new assessment
+              </button>
+              {canEdit && (
+                <button type="button" onClick={() => run("demo", store.currentToken())} className={secondary}>
+                  Load PeKa Sihat demo
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-sm text-slate-600">
+              The demo is a complete, made-up example for training and demonstrations.
+            </p>
           </div>
         )}
 
@@ -111,6 +122,11 @@ export function HomeView() {
             <h2 className="text-sm font-medium text-slate-600">Saved assessment</h2>
             <p className="mt-1 text-lg font-semibold text-slate-900">
               {name || <span className="italic text-slate-500">Programme name not entered yet</span>}
+              {snap.record.isDemo && (
+                <span className="ml-2 rounded bg-violet-100 px-2 py-0.5 align-middle text-xs font-semibold text-violet-900">
+                  Demo (made-up)
+                </span>
+              )}
             </p>
             {snap.record.lastSavedAt && (
               <p className="text-sm text-slate-600">Last saved {formatDateTime(snap.record.lastSavedAt)}</p>
@@ -125,6 +141,9 @@ export function HomeView() {
                   <button type="button" onClick={() => ask("reset")} className={secondary}>
                     Reset
                   </button>
+                  <button type="button" onClick={() => ask("demo")} className={secondary}>
+                    Load PeKa Sihat demo
+                  </button>
                 </>
               )}
             </div>
@@ -138,6 +157,18 @@ export function HomeView() {
                 This replaces the saved assessment{name ? ` for ${name}` : ""}, last saved{" "}
                 {formatDateTime(snap.record.lastSavedAt ?? snap.record.createdAt)}, with an empty one. The saved
                 assessment will be deleted from this browser and cannot be recovered.{unsavedNote}
+              </Confirm>
+            )}
+            {open?.kind === "demo" && (
+              <Confirm
+                title="Load the PeKa Sihat demo?"
+                confirmLabel="Yes, load the demo"
+                onConfirm={() => run("demo", open.token)}
+                onCancel={() => setPending(null)}
+              >
+                This replaces the saved assessment{name ? ` for ${name}` : ""}, last saved{" "}
+                {formatDateTime(snap.record.lastSavedAt ?? snap.record.createdAt)}, with the made-up PeKa Sihat demo. The
+                saved assessment will be deleted from this browser and cannot be recovered.{unsavedNote}
               </Confirm>
             )}
             {open?.kind === "reset" && (

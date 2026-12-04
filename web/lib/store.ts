@@ -1,6 +1,7 @@
 import { AssessmentSchema, createEmptyAssessment, newId, type Assessment, type Indicator } from "./assessment";
 import type { LockState } from "./editLock";
 import { parseSaved, readRaw, removeSaved, writeSaved, isWritable, type StorageLike } from "./storage";
+import { createDemoAssessment } from "./demo";
 import { listUnsavedChanges, type UnsavedItem } from "./unsaved";
 
 /**
@@ -234,10 +235,23 @@ export class AssessmentStore {
    * if the saved data has changed since then, nothing is replaced.
    */
   startNew(token: string | null): ActionResult {
+    const now = this.now();
+    return this.replaceWith({ ...createEmptyAssessment(now, this.makeId), lastSavedAt: now.toISOString() }, token);
+  }
+
+  /**
+   * Replaces whatever is saved with the fictional PeKa Sihat demo, with the
+   * same safeguards as startNew (exact version confirmed, unsaved typing kept).
+   */
+  loadDemo(token: string | null): ActionResult {
+    const now = this.now();
+    return this.replaceWith({ ...createDemoAssessment(now, this.makeId), lastSavedAt: now.toISOString() }, token);
+  }
+
+  private replaceWith(record: Assessment, token: string | null): ActionResult {
     const check = this.checkDestructive(token);
     if (!check.ok) return check;
-    const now = this.now();
-    const record: Assessment = { ...createEmptyAssessment(now, this.makeId), lastSavedAt: now.toISOString() };
+    if (!AssessmentSchema.safeParse(record).success) return { ok: false, reason: "unavailable" };
     const result = writeSaved(this.storage!, record);
     if (!result.ok) {
       this.set({ save: { kind: "error", reason: result.reason } });

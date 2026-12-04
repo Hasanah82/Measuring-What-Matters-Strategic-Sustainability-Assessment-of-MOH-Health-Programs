@@ -248,6 +248,8 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - Figures are **round and made up**, not taken from the GMEC report, the GMEC indicator file or any internal document.
 - The illustrative label is shown prominently while demo data is loaded.
 - A test confirms the demo record passes the shape check.
+- **Decided (demo content approved by Dr Hasanah):** English text, with GMEC classification labels kept in Malay; 10 indicators (DEMO-01 to DEMO-10), at least two per domain; 3 years of round, invented expenditure. Storyline: satisfactory screening reach and finance, but low follow-up after screening, incomplete referrals, rising GP withdrawal and evidence gaps in Domain 5. All five responses used, question 5.3 left unanswered, "Not applicable" on 3.3. The sample decision is **Improve**, presented as the fictional assessment team's proposed recommendation, never chosen by the app.
+- While the demo is loaded, every page shows: "Demo: made-up PeKa Sihat example. Illustrative, not official MOH data."
 
 **Out of scope:** Real or near-real figures, demos for other programmes.
 
@@ -382,6 +384,9 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - **Domain pages, linked indicators** (from the Ticket 5 review, requested by Dr Hasanah):
   - list **key indicators first**; otherwise keep the existing order;
   - show each indicator's **Type (Indikator / Pelaporan)**, so reporting-only indicators with no target are not mistaken for missing data.
+- **Browser-check improvements** (from the Ticket 6 review, non-blocking):
+  - include Domains 2 and 4 in the demo-banner check (currently Home, Profile, Domains 1, 3, 5, Summary, Decision and Report);
+  - make the Domain 3 demo check actually look for DEMO-06's suggested-domain label, or correct its description (it currently checks only that 3.3 is Not applicable).
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 
