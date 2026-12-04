@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { Assessment } from "@/lib/assessment";
+import { backupFileName, draftFileName, draftFileText, readDraftFile } from "@/lib/draftFile";
+import { reportPrintBlock } from "@/lib/report";
+import { parseSaved } from "@/lib/storage";
 import type { ActionResult } from "@/lib/store";
 import { formatDateTime, useAssessment } from "./AssessmentProvider";
 import { Confirm } from "./Confirm";
@@ -12,7 +16,24 @@ const primary = `${button} bg-teal-800 text-white hover:bg-teal-900`;
 const secondary = `${button} border border-slate-300 bg-white text-slate-800 hover:bg-slate-100`;
 
 /** What the user saw when they opened an "Are you sure?" box. */
-type Pending = { kind: "new" | "reset" | "demo"; token: string | null; changeCount: number };
+type Pending =
+  | { kind: "new" | "reset" | "demo"; token: string | null; changeCount: number }
+  | { kind: "open"; token: string | null; changeCount: number; draft: Assessment; fileName: string };
+
+const DRAFT_NOTE =
+  "The draft file is not encrypted and contains the whole assessment. Store and share it according to MOH document rules. Only one person should work on the live draft at a time.";
+
+/** Saves text as a file on this computer (made in the browser; nothing is uploaded). */
+function saveFile(text: string, fileName: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 const FAILED: Record<Exclude<ActionResult, { ok: true }>["reason"], string> = {
   changed:
@@ -27,20 +48,28 @@ export function HomeView() {
   const router = useRouter();
   const [pending, setPending] = useState<Pending | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   // A box opened before another tab changed the saved data is out of date: close it.
   const open = pending && pending.changeCount === snap.changeCount && canEdit ? pending : null;
   const staleBox = pending !== null && open === null;
 
-  function ask(kind: Pending["kind"]) {
+  function ask(kind: "new" | "reset" | "demo") {
     setMessage(null);
     setPending({ kind, token: store.currentToken(), changeCount: snap.changeCount });
   }
 
-  function run(action: Pending["kind"], token: string | null) {
+  function run(action: Pending["kind"], token: string | null, draft?: Assessment) {
     setPending(null);
     const result =
-      action === "new" ? store.startNew(token) : action === "demo" ? store.loadDemo(token) : store.reset(token);
+      action === "new"
+        ? store.startNew(token)
+        : action === "demo"
+          ? store.loadDemo(token)
+          : action === "open" && draft
+            ? store.openDraft(draft, token)
+            : store.reset(token);
     if (!result.ok) {
       setMessage(
         result.reason === "changed" && store.getSnapshot().status === "conflict"
@@ -48,8 +77,68 @@ export function HomeView() {
           : FAILED[result.reason],
       );
     }
-    else if (action === "new" || action === "demo") router.push("/profile");
+    else if (action !== "reset") router.push("/profile");
   }
+
+  // Download only what is saved: never unsaved or conflicting data.
+  const downloadBlock = reportPrintBlock(snap.status, store.hasUnsavedChanges());
+
+  function downloadDraft() {
+    setMessage(null);
+    store.flush();
+    if (reportPrintBlock(store.getSnapshot().status, store.hasUnsavedChanges()) !== null) return;
+    const saved = parseSaved(store.savedText());
+    if (saved.kind !== "ok") {
+      setMessage("The saved assessment could not be read, so no draft file was made.");
+      return;
+    }
+    saveFile(draftFileText(saved.record), draftFileName(saved.record.profile.programmeName, new Date()), "application/json");
+  }
+
+  function downloadBackup() {
+    const text = store.savedText();
+    if (text === null) return;
+    saveFile(text, backupFileName(new Date()), "text/plain");
+  }
+
+  async function onDraftChosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same file can be chosen again
+    setFileError(null);
+    setMessage(null);
+    if (!file) return;
+    const result = readDraftFile(new Uint8Array(await file.arrayBuffer()));
+    if (!result.ok) {
+      setFileError(result.message);
+      return;
+    }
+    setPending({ kind: "open", token: store.currentToken(), changeCount: store.getSnapshot().changeCount, draft: result.record, fileName: file.name });
+  }
+
+  const draftArea = (withDownload: boolean) => (
+    <div className="mt-4 border-t border-slate-200 pt-3">
+      <h3 className="text-sm font-medium text-slate-700">Draft file</h3>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {withDownload && (
+          <button type="button" onClick={downloadDraft} disabled={downloadBlock !== null} className={secondary}>
+            Download draft
+          </button>
+        )}
+        {canEdit && (
+          <button type="button" onClick={() => fileInput.current?.click()} className={secondary}>
+            Open draft
+          </button>
+        )}
+      </div>
+      {withDownload && downloadBlock && (
+        <p className="mt-1 text-sm text-red-800">
+          Download is not available while this tab has unsaved changes or the assessment was changed elsewhere. See the
+          message at the top of the page.
+        </p>
+      )}
+      <p className="mt-2 text-xs text-slate-600">{DRAFT_NOTE}</p>
+    </div>
+  );
 
   const name = snap.record?.profile.programmeName.trim();
   const unsavedNote = store.hasUnsavedChanges()
@@ -114,6 +203,7 @@ export function HomeView() {
             <p className="mt-2 text-sm text-slate-600">
               The demo is a complete, made-up example for training and demonstrations.
             </p>
+            {canEdit && draftArea(false)}
           </div>
         )}
 
@@ -147,6 +237,7 @@ export function HomeView() {
                 </>
               )}
             </div>
+            {draftArea(true)}
             {open?.kind === "new" && (
               <Confirm
                 title="Start a new assessment?"
@@ -197,11 +288,20 @@ export function HomeView() {
               </p>
             )}
             <p className="mt-1">It has not been changed or deleted.</p>
-            {canEdit && (
-              <button type="button" onClick={() => ask("reset")} className={`${secondary} mt-3`}>
-                Delete the saved data
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={downloadBackup} className={secondary}>
+                Download the saved data as it is
               </button>
-            )}
+              {canEdit && (
+                <button type="button" onClick={() => ask("reset")} className={secondary}>
+                  Delete the saved data
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-xs">
+              The download is a backup copy of the saved data exactly as it is. This app cannot open it. It is not
+              encrypted; store it according to MOH document rules.
+            </p>
             {open?.kind === "reset" && (
               <Confirm
                 title="Delete the saved data?"
@@ -216,6 +316,49 @@ export function HomeView() {
           </div>
         )}
 
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="sr-only"
+          onChange={onDraftChosen}
+        />
+        {open?.kind === "open" && (
+          <Confirm
+            title="Open this draft file?"
+            confirmLabel="Yes, open the draft"
+            onConfirm={() => run("open", open.token, open.draft)}
+            onCancel={() => setPending(null)}
+          >
+            <p>
+              File: <strong>{open.fileName}</strong>. Programme:{" "}
+              <strong>{open.draft.profile.programmeName.trim() || "(programme name not entered)"}</strong>
+              {open.draft.isDemo && " (demo, made-up)"}. Last saved:{" "}
+              {open.draft.lastSavedAt ? formatDateTime(open.draft.lastSavedAt) : "not recorded"}.
+            </p>
+            <p className="mt-2">
+              {snap.record ? (
+                <>
+                  This replaces the saved assessment{name ? ` for ${name}` : ""}, last saved{" "}
+                  {formatDateTime(snap.record.lastSavedAt ?? snap.record.createdAt)}. It cannot be recovered unless you
+                  download it first.{unsavedNote}
+                </>
+              ) : (
+                <>There is no saved assessment in this browser to replace.</>
+              )}
+            </p>
+            {snap.record && <p className="mt-2">Tip: download your current draft first if you want to keep it.</p>}
+          </Confirm>
+        )}
+        {fileError && (
+          <div role="alert" className="mt-3 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+            <p className="font-semibold">The draft file was not opened.</p>
+            <p className="mt-1">{fileError}</p>
+            <p className="mt-1">Your current work has not been changed.</p>
+          </div>
+        )}
         {staleBox && (
           <p role="alert" className="mt-3 text-sm font-medium text-red-800">
             The saved assessment changed while you were deciding, so that question was closed. Nothing was

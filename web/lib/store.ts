@@ -248,6 +248,21 @@ export class AssessmentStore {
     return this.replaceWith({ ...createDemoAssessment(now, this.makeId), lastSavedAt: now.toISOString() }, token);
   }
 
+  /**
+   * Opens a checked draft file in place of whatever is saved, with the same
+   * safeguards as startNew. The assessment keeps its identity; it gets a
+   * fresh save stamp in this browser.
+   */
+  openDraft(record: Assessment, token: string | null): ActionResult {
+    return this.replaceWith({ ...record, saveId: this.makeId(), lastSavedAt: this.now().toISOString() }, token);
+  }
+
+  /** The saved text exactly as stored (for downloads), or null if nothing can be read. */
+  savedText(): string | null {
+    if (!this.storage) return null;
+    return readRaw(this.storage) ?? null;
+  }
+
   private replaceWith(record: Assessment, token: string | null): ActionResult {
     const check = this.checkDestructive(token);
     if (!check.ok) return check;

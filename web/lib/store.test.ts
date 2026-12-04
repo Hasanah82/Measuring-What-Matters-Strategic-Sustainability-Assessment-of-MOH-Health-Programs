@@ -588,3 +588,46 @@ describe("loading the PeKa Sihat demo", () => {
   });
 });
 
+describe("opening a draft file", () => {
+  const draft = () => {
+    const d = savedRecord("Opened from a draft file");
+    d.assessmentId = "draft-assessment-0001";
+    d.saveId = "draft-save-0001";
+    return d;
+  };
+
+  it("replaces the confirmed version, keeps the assessment's identity and gives a fresh save stamp", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    expect(s.openDraft(draft(), s.currentToken())).toEqual({ ok: true });
+    const saved = storage.saved();
+    expect(saved.profile.programmeName).toBe("Opened from a draft file");
+    expect(saved.assessmentId).toBe("draft-assessment-0001");
+    expect(saved.saveId).not.toBe("draft-save-0001");
+  });
+
+  it("an out-of-date question replaces nothing; unsaved typing is kept", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    storage.failWrites = "quota";
+    s.update((a) => (a.profile.objectives = "Unsaved typing"));
+    s.flush();
+    const token = s.currentToken();
+    storage.failWrites = false;
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Changed elsewhere")));
+    expect(s.openDraft(draft(), token)).toEqual({ ok: false, reason: "changed" });
+    expect(s.getSnapshot().status).toBe("conflict");
+    expect(storage.saved().profile.programmeName).toBe("Changed elsewhere");
+  });
+
+  it("is not possible from a read-only tab, which can still read the saved text", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "waiting");
+    expect(s.openDraft(draft(), s.currentToken())).toEqual({ ok: false, reason: "not-allowed" });
+    expect(s.savedText()).toBe(storage.raw());
+  });
+});
+
