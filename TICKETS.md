@@ -379,6 +379,9 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - A short `web/README.md` explains how to run the app and tests.
 
 - **"Accept suggestion" button** (requested by Dr Hasanah): for an indicator whose sustainability domain is still the app's suggestion (from the CSV import), a small button lets the team confirm the suggestion without changing it, which removes the "suggested" mark.
+- **Domain pages, linked indicators** (from the Ticket 5 review, requested by Dr Hasanah):
+  - list **key indicators first**; otherwise keep the existing order;
+  - show each indicator's **Type (Indikator / Pelaporan)**, so reporting-only indicators with no target are not mistaken for missing data.
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 
