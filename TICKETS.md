@@ -402,6 +402,11 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
   - strengthen the summary tests: check the exact permitted summary structure, and confirm the original assessment record is unchanged after summarising;
   - show the evidence-gap explanation for unlinked indicators marked "No data";
   - consider simple links between the five domain sections on the Summary page.
+- **Decision page improvements** (from the Ticket 8 review, non-blocking):
+  - strengthen behavioural tests to confirm that changing assessment findings never changes the decision, recommendations or next steps;
+  - extend browser checks for data preservation when changing the option, and for removing a recommendation (including Cancel);
+  - return keyboard focus to the option radio group after *Clear choice*;
+  - make clear in the unsaved-changes list that recommendations are numbered by position (for example after one is removed).
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 
