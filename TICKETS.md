@@ -202,6 +202,14 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 
 **How you'll check it:** Import the made-up sample CSV, which mixes "2. PeKa B40", another programme and "Syarikat" rows. Only the PeKa Sihat indicators appear, with suggested domains; the other rows are reported as left out. Change one domain. Try a photo or a text file: a clear message appears and nothing changes. If you wish, try your real GMEC file on the preview: it stays in your browser and is not uploaded.
 
+**Status: done** after one independent review (approved for V1: no must-fix).
+
+**Future improvements (not required for V1; from the Ticket 4 review):**
+1. Stricter handling of malformed CSV quotations (for example a quote in the middle of an unquoted cell, or text after a closing quote).
+2. An explicit error message if the browser fails to read the chosen file.
+3. Separate normalisation for checking the monitoring type (JENIS PEMANTAUAN), instead of reusing the level/dimension matching.
+4. Clearer wording in the import question that replacing the indicator list cannot be undone.
+
 ---
 
 ## Ticket 5: Assessment pages (five domains)
