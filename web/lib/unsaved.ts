@@ -55,7 +55,34 @@ function domainLabel(path: string[]): string | null {
   return null;
 }
 
-const SKIP_TOP = new Set(["saveId", "lastSavedAt", "version", "assessmentId", "createdAt", "indicators", "expenditure"]);
+const SKIP_TOP = new Set(["saveId", "lastSavedAt", "version", "assessmentId", "createdAt", "indicators", "expenditure", "decision"]);
+
+const NEXT_STEP_LABELS = new Map<string, string>([
+  ["action", "Action"],
+  ["responsible", "Responsible (role or designation)"],
+  ["timeframe", "Timeframe"],
+]);
+
+/** Decision fields: option, justification, recommendations (by position) and next steps (by id). */
+function compareDecision(saved: Assessment | null, current: Assessment, items: UnsavedItem[]) {
+  const before = saved?.decision;
+  const now = current.decision;
+  if (before?.option !== now.option) {
+    items.push({ label: "Decision: Proposed option", value: now.option ? now.option.charAt(0).toUpperCase() + now.option.slice(1) : "(not chosen)" });
+  }
+  if ((before?.justification ?? "") !== now.justification) {
+    items.push({ label: "Decision: Justification", value: show("justification", now.justification) });
+  }
+  const oldRecs = before?.recommendations ?? [];
+  now.recommendations.forEach((r, i) => {
+    if (i >= oldRecs.length) items.push({ label: `Recommendation ${i + 1} (new)`, value: show("rec", r) });
+    else if (oldRecs[i] !== r) items.push({ label: `Recommendation ${i + 1}`, value: show("rec", r) });
+  });
+  for (let i = now.recommendations.length; i < oldRecs.length; i++) {
+    items.push({ label: `Recommendation ${i + 1}`, value: "(removed)" });
+  }
+  compareRows(before?.nextSteps ?? [], now.nextSteps, (_r, n) => `Next step ${n}`, NEXT_STEP_LABELS, items);
+}
 
 /** Compares rows by their permanent id, so added, removed and changed rows are named clearly. */
 function compareRows<T extends { id: string }>(
@@ -123,6 +150,7 @@ export function listUnsavedChanges(saved: Assessment | null, current: Assessment
   walk(saved, current, []);
   compareRows<Indicator>(saved?.indicators ?? [], current.indicators, indicatorName, INDICATOR_LABELS, items);
   compareRows<Expenditure>(saved?.expenditure ?? [], current.expenditure, expenditureName, EXPENDITURE_LABELS, items);
+  compareDecision(saved, current, items);
   return items;
 }
 
