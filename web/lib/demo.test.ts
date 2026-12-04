@@ -63,7 +63,7 @@ describe("PeKa Sihat demo (fictional, as approved)", () => {
     expect(demo.decision.option).toBe("improve");
     expect(demo.decision.justification).not.toBe("");
     expect(demo.decision.recommendations).toHaveLength(5);
-    expect(demo.decision.recommendations[0]).toMatch(/referral completion after screening/);
+    expect(demo.decision.recommendations[0]).toMatch(/^Establish routine quarterly reporting of follow-up and referral completion after screening.*replacing reliance on ad hoc district reviews\.$/);
     expect(demo.decision.nextSteps).toHaveLength(4);
   });
 

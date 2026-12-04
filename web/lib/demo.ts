@@ -100,14 +100,14 @@ export function createDemoAssessment(now: Date, makeId: () => string): Assessmen
     justification:
       "Screening reach and financial management are satisfactory, but the programme's intended outcome, follow-up care for people with abnormal results, is reached for fewer than half of them, referral completion is below target, and GP participation is declining. Key outcome and equity data is missing. The programme's purpose remains relevant, so the team proposes improving the follow-up pathway and the evidence base rather than redesigning or stopping it.",
     recommendations: [
-      "Track follow-up and referral completion after screening as routine indicators, reviewed every quarter.",
+      "Establish routine quarterly reporting of follow-up and referral completion after screening (DEMO-03, DEMO-04), replacing reliance on ad hoc district reviews.",
       "Agree a clear referral pathway between screening sites and referral clinics, with simple instructions for participants.",
       "Find out why GP clinics are leaving and reduce their administrative burden.",
       "Restore timely entry of screening results and carry out the participant survey.",
       "Report reach by district and population group, so equity can be assessed.",
     ],
     nextSteps: [
-      { id: "demo-step-1", action: "Add follow-up and referral completion to quarterly monitoring", responsible: "M&E officer", timeframe: "Next quarter" },
+      { id: "demo-step-1", action: "Set up routine quarterly reporting of follow-up and referral completion, replacing the ad hoc district review", responsible: "M&E officer", timeframe: "Next quarter" },
       { id: "demo-step-2", action: "Draft a referral pathway agreement with two pilot districts", responsible: "Programme manager", timeframe: "Within 6 months" },
       { id: "demo-step-3", action: "Run a short survey of GP clinics on reasons for withdrawal", responsible: "State programme coordinator", timeframe: "Within 3 months" },
       { id: "demo-step-4", action: "Restore result entry in the monitoring system", responsible: "Programme manager with the data team", timeframe: "Within 3 months" },

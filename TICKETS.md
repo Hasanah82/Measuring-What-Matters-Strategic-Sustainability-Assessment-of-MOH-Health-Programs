@@ -384,6 +384,9 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - **Domain pages, linked indicators** (from the Ticket 5 review, requested by Dr Hasanah):
   - list **key indicators first**; otherwise keep the existing order;
   - show each indicator's **Type (Indikator / Pelaporan)**, so reporting-only indicators with no target are not mistaken for missing data.
+- **Browser-check improvements** (from the Ticket 6 review, non-blocking):
+  - include Domains 2 and 4 in the demo-banner check (currently Home, Profile, Domains 1, 3, 5, Summary, Decision and Report);
+  - make the Domain 3 demo check actually look for DEMO-06's suggested-domain label, or correct its description (it currently checks only that 3.3 is Not applicable).
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 
