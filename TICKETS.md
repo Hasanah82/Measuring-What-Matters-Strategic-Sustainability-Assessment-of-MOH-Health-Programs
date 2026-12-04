@@ -338,6 +338,13 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - The report shows the date it was produced, the illustrative label (when demo data is loaded), and the "proposed recommendation" note.
 - **No score, total, rating or ranking** appears in the report, including no totals of expenditure and no percentage of targets met.
 - Checked in Chrome and Edge.
+- **Decided (Dr Hasanah), existing data only, no new fields:**
+  - Title: "Measuring What Matters: Sustainability Assessment Report", followed by the programme name. The title block also shows period covered, assessment date, assessment team, the date the report was produced and the date last saved.
+  - **"Illustrative, not official MOH data" on every report**, plus the demo label when the demo is loaded.
+  - **"At a glance"** right after the title block: the proposed option with its description, the justification and the next steps. The full "Proposed decision" section stays at the end.
+  - **Existing programme data:** key indicators in the main section; the **full indicator list** (grouped by sustainability domain, then indicators not linked to a domain, all values exactly as entered) in an **Annex** at the end; expenditure exactly as entered, with no totals; outcome data.
+  - **Assessment findings by domain:** one section laid out like the Summary (Domains 1–5, the six groups in fixed order, each answer with its evidence, interpretation and remarks, counts labelled as counts, domain notes). Answers are not printed twice.
+  - **Footer on every printed page:** "Proposed recommendation, not an authorised decision. Illustrative, not official MOH data. Handle according to MOH document rules."
 
 **Out of scope:** PDFs made on the server, MOH logos or official letterhead, emailing from the app.
 
