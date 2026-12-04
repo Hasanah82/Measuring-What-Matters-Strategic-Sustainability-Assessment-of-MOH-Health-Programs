@@ -1,5 +1,5 @@
-import { Placeholder } from "@/components/Placeholder";
+import { DecisionPage } from "@/components/DecisionPage";
 
-export default function DecisionPage() {
-  return <Placeholder title="Step 4: Decision and recommendations" />;
+export default function Page() {
+  return <DecisionPage />;
 }
