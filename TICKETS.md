@@ -309,6 +309,13 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - A visible note: "This is a proposed recommendation. It does not replace professional judgement or authorised management decisions."
 - A short reminder of the summary (for example, number of evidence gaps per domain, including indicators with "No data", labelled as counts) is shown for reference.
 - Everything is auto-saved.
+- **Decided (Dr Hasanah):**
+  - Option descriptions (working descriptions for the toolkit, not official MOH definitions or decision criteria): **Continue**: Maintain the programme's current design and delivery. **Improve**: Maintain the programme with targeted improvements to address identified findings. **Redesign**: Make substantial changes to the programme's design or delivery model. **Scale**: Expand the programme's reach, coverage or implementation. **Stop**: Discontinue the programme or plan its phase-out.
+  - Radio buttons, nothing pre-selected, with *Clear choice*. Clearing or changing the option never deletes the justification, recommendations or next steps.
+  - Next steps: *Action*, *Responsible (role or designation)* and *Timeframe*, all free text. Removing a recommendation or next step asks first.
+  - Summary reminder: **evidence gaps only**, per domain: questions answered "Insufficient evidence" and indicators marked "No data", labelled as counts; optionally the number of unanswered questions per domain, as a reminder only. A link to the full Assessment Summary. The six finding-group counts are **not** repeated here.
+  - A short guidance note under *Justification* invites the team to explain the rationale, relevant findings, evidence limitations and wider considerations (policy priorities, resources, stakeholders, other evidence).
+  - The proposed option is the assessment team's professional judgement. Evidence gaps and incomplete responses never determine or prevent a decision. Recommendations and next steps are never filled in automatically. No scoring, decision algorithm, automatic recommendation or approval workflow.
 
 **Out of scope:** The app suggesting or choosing an option, tracking actions to completion, reminders, approval workflows.
 
