@@ -248,6 +248,8 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - Figures are **round and made up**, not taken from the GMEC report, the GMEC indicator file or any internal document.
 - The illustrative label is shown prominently while demo data is loaded.
 - A test confirms the demo record passes the shape check.
+- **Decided (demo content approved by Dr Hasanah):** English text, with GMEC classification labels kept in Malay; 10 indicators (DEMO-01 to DEMO-10), at least two per domain; 3 years of round, invented expenditure. Storyline: satisfactory screening reach and finance, but low follow-up after screening, incomplete referrals, rising GP withdrawal and evidence gaps in Domain 5. All five responses used, question 5.3 left unanswered, "Not applicable" on 3.3. The sample decision is **Improve**, presented as the fictional assessment team's proposed recommendation, never chosen by the app.
+- While the demo is loaded, every page shows: "Demo: made-up PeKa Sihat example. Illustrative, not official MOH data."
 
 **Out of scope:** Real or near-real figures, demos for other programmes.
 
