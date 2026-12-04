@@ -219,10 +219,12 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 **Acceptance criteria**
 - `/assessment/1` to `/assessment/5` are built from `framework.ts`, so changing a question in that one file changes the app.
 - For each question: one response from the five options in BRIEF.md (or left unanswered), plus *supporting evidence*, *interpretation* and *remarks*.
+  - **Decided:** the response is chosen with **radio buttons**, all five options visible, nothing pre-selected, and a *Clear answer* button. *Supporting evidence* and *Interpretation* are always open; *Remarks* can be folded away.
 - For each domain: *implementation challenges* and *evidence gaps / missing information*.
-- Each domain page shows the **indicators linked to that domain** as supporting evidence (read-only here; edited on the Profile step): code, indicator, target, achievement, period, source, "Target met?", with key indicators marked. Indicators with "No data" are shown as evidence gaps, not poor performance.
+- Each domain page shows the **indicators linked to that domain**, **at the top of the page**, as supporting evidence (read-only here; edited on the Profile step). They are a **starting point, not the only evidence**: the team records evidence from any relevant source in *Supporting evidence*, and indicators **never decide** a response. Indicators whose domain is still a suggestion are marked as suggested until the team reviews them. Fields shown: code, indicator, target, achievement, period, source, "Target met?", with key indicators marked. Indicators with "No data" are shown as evidence gaps, not poor performance.
 - *Previous* and *Next* buttons move between domains. Nothing typed is lost when moving back and forth.
-- The step bar shows each domain's progress as "x of 3 questions answered": a progress count, labelled as a count.
+- The domain buttons show each domain's progress as "x of 3 questions answered": a progress count for **completion tracking only**, labelled as a count, not a measure of sustainability performance. "Not applicable" counts as answered. No total across domains.
+- The five domains, 15 guided questions and five response options are exactly those in BRIEF.md section 5 (from `framework.ts`).
 - A page number outside 1–5 shows a friendly "Page not found".
 
 **Out of scope:** Summary, any grouping or count across domains, adding or editing questions in the app, editing indicators on this page, file attachments.
@@ -375,6 +377,11 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - A full smoke test is written down and passed: every screen, refresh, demo, print, draft file, and phone/tablet size.
 - A full-app review by a different AI model, with every finding fixed or answered.
 - A short `web/README.md` explains how to run the app and tests.
+
+- **"Accept suggestion" button** (requested by Dr Hasanah): for an indicator whose sustainability domain is still the app's suggestion (from the CSV import), a small button lets the team confirm the suggestion without changing it, which removes the "suggested" mark.
+- **Domain pages, linked indicators** (from the Ticket 5 review, requested by Dr Hasanah):
+  - list **key indicators first**; otherwise keep the existing order;
+  - show each indicator's **Type (Indikator / Pelaporan)**, so reporting-only indicators with no target are not mistaken for missing data.
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 

@@ -38,6 +38,23 @@ function show(key: string, v: unknown): string {
   return String(v);
 }
 
+const ANSWER_LABELS: Record<string, string> = {
+  response: "Response",
+  evidence: "Supporting evidence",
+  interpretation: "Interpretation",
+  remarks: "Remarks",
+};
+
+/** "Domain 2, question 2.1: Response" or "Domain 2: Implementation challenges". */
+function domainLabel(path: string[]): string | null {
+  if (path[0] !== "domains") return null;
+  const [, d, part, qid, field] = path;
+  if (part === "answers" && qid && field) return `Domain ${d}, question ${qid}: ${ANSWER_LABELS[field] ?? field}`;
+  if (part === "challenges") return `Domain ${d}: Implementation challenges`;
+  if (part === "evidenceGaps") return `Domain ${d}: Evidence gaps / missing information`;
+  return null;
+}
+
 const SKIP_TOP = new Set(["saveId", "lastSavedAt", "version", "assessmentId", "createdAt", "indicators", "expenditure"]);
 
 /** Compares rows by their permanent id, so added, removed and changed rows are named clearly. */
@@ -99,7 +116,7 @@ export function listUnsavedChanges(saved: Assessment | null, current: Assessment
     }
     if (a !== b) {
       const key = path.join(".");
-      items.push({ label: TOP_LABELS.get(key) ?? key, value: show(path[path.length - 1], b) });
+      items.push({ label: TOP_LABELS.get(key) ?? domainLabel(path) ?? key, value: show(path[path.length - 1], b) });
     }
   }
 
