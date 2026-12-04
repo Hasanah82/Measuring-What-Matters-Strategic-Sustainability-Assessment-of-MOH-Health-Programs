@@ -279,6 +279,9 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - Indicators with "No data" are listed under the domain's **evidence gaps**.
 - Evidence gaps carry the wording: "An evidence gap is a finding, not a sign of poor performance."
 - Colours and layout do not suggest a grade (no traffic-light rating).
+- **Decided:** the Summary is organised **by domain**, in order 1–5, never sorted by results. Within each domain the groups keep a **fixed order**: Strengths, Areas for attention, Concerns, Evidence gaps, Not applicable, Incomplete. Each item shows its evidence, interpretation and remarks **in full**. Not applicable and Incomplete appear in each domain's section.
+- **No overall label, verdict or summary sentence for any domain** (for example "mostly strong", "weak" or "at risk"). Each domain shows only its grouped findings and counts labelled as counts.
+- Indicators not linked to any domain are listed separately, so nothing disappears silently.
 - Automated tests (house rule 7):
   - Main path: the demo record is grouped correctly.
   - "Insufficient evidence" goes to evidence gaps, never to concerns.
