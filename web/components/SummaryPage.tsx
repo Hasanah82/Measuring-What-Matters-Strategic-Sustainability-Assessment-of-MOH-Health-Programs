@@ -76,18 +76,23 @@ function SummaryBody({ summary }: { summary: ReturnType<typeof summarise> }) {
   );
 }
 
-function DomainSection({ d }: { d: DomainSummary }) {
-  const id = `summary-d${d.domain}`;
+/** One domain's grouped findings. Also used by the report (inReport: no edit link, headings one level lower). */
+export function DomainSection({ d, inReport = false }: { d: DomainSummary; inReport?: boolean }) {
+  const id = `${inReport ? "report" : "summary"}-d${d.domain}`;
   const c = d.indicatorCounts;
+  const H2 = inReport ? "h3" : "h2";
+  const H3 = inReport ? "h4" : "h3";
   return (
-    <section aria-labelledby={id} className="rounded-md border border-slate-200 bg-white p-4 sm:p-6">
+    <section aria-labelledby={id} className="rounded-md border border-slate-200 bg-white p-4 sm:p-6 print:border-0 print:p-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={id} className="text-lg font-semibold text-slate-900">
+        <H2 id={id} className="text-lg font-semibold text-slate-900 break-after-avoid">
           Domain {d.domain}: {d.name}
-        </h2>
-        <Link href={`/assessment/${d.domain}`} className="text-sm font-medium text-teal-800 underline">
-          Edit in Domain {d.domain}
-        </Link>
+        </H2>
+        {!inReport && (
+          <Link href={`/assessment/${d.domain}`} className="text-sm font-medium text-teal-800 underline">
+            Edit in Domain {d.domain}
+          </Link>
+        )}
       </div>
 
       <dl className="mt-3 space-y-1 text-sm text-slate-700">
@@ -105,14 +110,14 @@ function DomainSection({ d }: { d: DomainSummary }) {
 
       {d.keyIndicators.length > 0 && (
         <div className="mt-4">
-          <h3 className="font-semibold text-slate-900">Key indicators</h3>
+          <H3 className="font-semibold text-slate-900">Key indicators</H3>
           <IndicatorList items={d.keyIndicators} />
         </div>
       )}
 
       {SUMMARY_GROUPS.map((g) => (
         <div key={g.id} className="mt-5 border-t border-slate-200 pt-4">
-          <h3 className="font-semibold text-slate-900">{g.label}</h3>
+          <H3 className="font-semibold text-slate-900 break-after-avoid">{g.label}</H3>
           {g.id === "gap" && <p className="text-sm text-slate-600">{EVIDENCE_GAP_NOTE}</p>}
           {d.groups[g.id].length === 0 && !(g.id === "gap" && d.noDataIndicators.length > 0) ? (
             <p className="mt-1 text-sm text-slate-500">None.</p>
@@ -133,7 +138,7 @@ function DomainSection({ d }: { d: DomainSummary }) {
       ))}
 
       <div className="mt-5 border-t border-slate-200 pt-4">
-        <h3 className="font-semibold text-slate-900">Domain notes</h3>
+        <H3 className="font-semibold text-slate-900">Domain notes</H3>
         <dl className="mt-2 space-y-2 text-sm">
           <div>
             <dt className="font-medium text-slate-800">Implementation challenges</dt>
@@ -151,7 +156,7 @@ function DomainSection({ d }: { d: DomainSummary }) {
 
 function Item({ item }: { item: SummaryItem }) {
   return (
-    <li className="rounded-md border border-slate-200 p-3 text-sm">
+    <li className="break-inside-avoid rounded-md border border-slate-200 p-3 text-sm">
       <p className="font-medium text-slate-900">
         Question {item.questionId}: {item.questionText}
       </p>
