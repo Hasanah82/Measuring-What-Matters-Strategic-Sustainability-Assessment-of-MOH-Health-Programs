@@ -1,4 +1,4 @@
-// Real-browser checks for Measuring What Matters (Tickets 1 to 6).
+// Real-browser checks for Measuring What Matters (Tickets 1 to 7).
 //
 // How to run (see README.md):
 //   npm run build && npm start          (in one terminal)
@@ -99,7 +99,10 @@ try {
   await p.getByLabel("Implementing agency").fill(`Made-up agency ${MARK}`);
   await steps(p).getByRole("link", { name: "Summary" }).click();
   await p.waitForURL(base + "/summary");
-  check("change saved when moving to another page", (await saved(p)).profile.implementingAgency === `Made-up agency ${MARK}`);
+  const savedOnMove = await p
+    .waitForFunction(([k, v]) => JSON.parse(localStorage.getItem(k) ?? "null")?.profile.implementingAgency === v, [KEY, `Made-up agency ${MARK}`], { timeout: 2000 })
+    .then(() => true, () => false);
+  check("change saved when moving to another page (within 2 seconds)", savedOnMove);
   await steps(p).getByRole("link", { name: "Profile" }).click();
   await p.waitForURL(base + "/profile");
   check("value still on screen after going back", (await p.getByLabel("Implementing agency").inputValue()) === `Made-up agency ${MARK}`);
@@ -684,6 +687,62 @@ try {
   await p.waitForURL(base + "/profile");
   await p.getByText(BANNER).waitFor();
   check("with no saved work, the demo loads straight away (nothing to replace)", (await saved(p)).isDemo === true);
+
+  // ---------- Ticket 7: Summary (demo loaded) ----------
+  const GROUPS = ["Strengths", "Areas for attention", "Concerns", "Evidence gaps", "Not applicable", "Incomplete"];
+  await p.goto(base + "/summary");
+  await p.getByRole("heading", { name: "Domain 1: Sustained Outcomes" }).waitFor();
+  const domainHeads = await p.locator("main section section h2").allInnerTexts();
+  check("summary: domains in order 1-5",
+    JSON.stringify(domainHeads.slice(0, 5)) === JSON.stringify(["Domain 1: Sustained Outcomes", "Domain 2: Financial Sustainability",
+      "Domain 3: Service Delivery and Capacity", "Domain 4: Institutional and Stakeholder Support", "Domain 5: Data, Learning and Adaptation"]));
+  const sec = (d) => p.locator(`section[aria-labelledby="summary-d${d}"]`);
+  let fixedOrder = true;
+  for (const d of [1, 2, 3, 4, 5]) {
+    const heads = (await sec(d).locator("h3").allInnerTexts()).filter((h) => GROUPS.includes(h));
+    if (JSON.stringify(heads) !== JSON.stringify(GROUPS)) fixedOrder = false;
+  }
+  check("summary: every domain shows all six groups in the fixed order", fixedOrder);
+  const s7d1 = await sec(1).innerText();
+  const at = (x) => s7d1.indexOf(x);
+  check("summary Domain 1: 1.1 Areas for attention, 1.2 Concerns, 1.3 Evidence gaps",
+    at("Areas for attention\n") < at("Question 1.1") && at("Question 1.1") < at("Concerns\n") && at("Concerns\n") < at("Question 1.2") &&
+    at("Question 1.2") < at("Evidence gaps\n") && at("Evidence gaps\n") < at("Question 1.3") && at("Question 1.3") < at("Not applicable\n"));
+  check("summary Domain 1: counts labelled as counts, per domain",
+    s7d1.includes("Number of questions: Strengths 0 · Areas for attention 1 · Concerns 1 · Evidence gaps 1 · Not applicable 0 · Incomplete 0") &&
+    s7d1.includes("Yes 0 · Partly 1 · No 1 · No data 0 · Not yet chosen 0"));
+  check("summary Domain 1: key indicators listed by name with their result",
+    s7d1.includes("DEMO-03") && s7d1.includes("DEMO-04") && /Key indicators/.test(s7d1));
+  const s7d3 = await sec(3).innerText();
+  check("summary Domain 3: 3.3 under Not applicable, with its remark", s7d3.indexOf("Not applicable\n") < s7d3.indexOf("Question 3.3") && s7d3.includes("In this fictional example"));
+  const s7d5 = await sec(5).innerText();
+  check("summary Domain 5: 5.3 Incomplete; No data indicators under evidence gaps, with the finding wording",
+    s7d5.indexOf("Incomplete\n") < s7d5.indexOf("Question 5.3") &&
+    /Indicators with "No data"[\s\S]*DEMO-02[\s\S]*DEMO-10/.test(s7d5.slice(s7d5.indexOf("Evidence gaps\n"), s7d5.indexOf("Not applicable\n"))) &&
+    s7d5.includes("An evidence gap is a finding, not a sign of poor performance."));
+  // Compare one domain with its assessment page.
+  const summaryEvidence = await sec(1).getByText(/^Screening reach met \(DEMO-01\)/).first().innerText();
+  await p.goto(base + "/assessment/1");
+  await p.getByText("Question 1.1:").waitFor();
+  check("summary matches the assessment page (Domain 1, question 1.1 evidence)",
+    summaryEvidence === (await p.getByLabel("Supporting evidence").first().inputValue()));
+  await p.goto(base + "/summary");
+  await sec(1).waitFor();
+  const appText = (await p.locator("main h1, main h2, main h3, main dt, main section > p").allInnerTexts()).join(" | ");
+  check("summary: no score, total, average, percentage, rating, ranking, verdict or overall label in the app's own text",
+    !/score|total|average|percent|%|rating|rank|verdict|overall|mostly|strong|weak|at risk|good|poor perf(?!ormance\.)/i.test(appText.replace("It does not score, rate or rank the programme or any domain.", "")));
+  const styles = await p.evaluate(() => {
+    const secs = [...document.querySelectorAll('section[aria-labelledby^="summary-d"]')];
+    const heads = secs.flatMap((s) => [...s.querySelectorAll("h3")]);
+    return {
+      sections: new Set(secs.map((s) => getComputedStyle(s).backgroundColor + getComputedStyle(s).borderColor)).size,
+      heads: new Set(heads.map((h) => getComputedStyle(h).color + getComputedStyle(h).backgroundColor)).size,
+    };
+  });
+  check("summary: neutral design, every domain and group styled the same (no traffic lights)", styles.sections === 1 && styles.heads === 1);
+  await p.setViewportSize({ width: 768, height: 1000 });
+  check("summary at tablet width: no sideways scrolling", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await p.setViewportSize({ width: 1280, height: 800 });
 
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));

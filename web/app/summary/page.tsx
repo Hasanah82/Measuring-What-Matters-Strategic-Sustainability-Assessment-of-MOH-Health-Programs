@@ -1,5 +1,5 @@
-import { Placeholder } from "@/components/Placeholder";
+import { SummaryPage } from "@/components/SummaryPage";
 
-export default function SummaryPage() {
-  return <Placeholder title="Step 3: Assessment summary" />;
+export default function Page() {
+  return <SummaryPage />;
 }

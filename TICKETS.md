@@ -279,6 +279,9 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - Indicators with "No data" are listed under the domain's **evidence gaps**.
 - Evidence gaps carry the wording: "An evidence gap is a finding, not a sign of poor performance."
 - Colours and layout do not suggest a grade (no traffic-light rating).
+- **Decided:** the Summary is organised **by domain**, in order 1–5, never sorted by results. Within each domain the groups keep a **fixed order**: Strengths, Areas for attention, Concerns, Evidence gaps, Not applicable, Incomplete. Each item shows its evidence, interpretation and remarks **in full**. Not applicable and Incomplete appear in each domain's section.
+- **No overall label, verdict or summary sentence for any domain** (for example "mostly strong", "weak" or "at risk"). Each domain shows only its grouped findings and counts labelled as counts.
+- Indicators not linked to any domain are listed separately, so nothing disappears silently.
 - Automated tests (house rule 7):
   - Main path: the demo record is grouped correctly.
   - "Insufficient evidence" goes to evidence gaps, never to concerns.
@@ -387,6 +390,11 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - **Browser-check improvements** (from the Ticket 6 review, non-blocking):
   - include Domains 2 and 4 in the demo-banner check (currently Home, Profile, Domains 1, 3, 5, Summary, Decision and Report);
   - make the Domain 3 demo check actually look for DEMO-06's suggested-domain label, or correct its description (it currently checks only that 3.3 is Not applicable).
+- **Summary improvements** (from the Ticket 7 review, non-blocking):
+  - make unreviewed suggested domain mappings visible on the Summary even when the indicator is neither a key indicator nor "No data";
+  - strengthen the summary tests: check the exact permitted summary structure, and confirm the original assessment record is unchanged after summarising;
+  - show the evidence-gap explanation for unlinked indicators marked "No data";
+  - consider simple links between the five domain sections on the Summary page.
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 
