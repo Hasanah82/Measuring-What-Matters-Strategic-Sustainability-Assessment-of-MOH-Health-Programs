@@ -1,4 +1,4 @@
-// Real-browser checks for Measuring What Matters (Tickets 1 to 4).
+// Real-browser checks for Measuring What Matters (Tickets 1 to 5).
 //
 // How to run (see README.md):
 //   npm run build && npm start          (in one terminal)
@@ -527,6 +527,90 @@ try {
   await ro4.getByText("This assessment is open for editing in another tab or window.").waitFor();
   check("read-only tab: no Import button", (await ro4.getByRole("button", { name: "Import indicators from CSV" }).count()) === 0);
   await ro4.close();
+
+  // ---------- Ticket 5: assessment pages (five domains) ----------
+  const Q1 = [
+    "Is there evidence that the programme achieves its intended outcomes?",
+    "Are programme benefits and continuity of care sustained over time?",
+    "Is the programme reaching its intended population equitably?",
+  ];
+  const OPTIONS = ["Supported by evidence", "Partially supported", "Not supported by evidence", "Insufficient evidence", "Not applicable"];
+  await p.goto(base + "/assessment/1");
+  await p.getByRole("heading", { name: "Domain 1 of 5: Sustained Outcomes" }).waitFor();
+  await p.getByText("Question 1.1:").waitFor();
+  check("domain page: the three guided questions, word for word from BRIEF.md",
+    (await Promise.all(Q1.map((q, i) => p.getByText(`Question 1.${i + 1}: ${q}`).isVisible()))).every(Boolean));
+  const radios = p.locator('input[name="q-1.1-response"]');
+  check("domain page: all five response options as radio buttons, none pre-selected",
+    (await radios.count()) === 5 &&
+    (await Promise.all(OPTIONS.map((o) => p.getByRole("radio", { name: new RegExp(`^${o}`) }).first().isVisible()))).every(Boolean) &&
+    (await p.locator('input[type="radio"]:checked').count()) === 0);
+  check("domain page: 'Insufficient evidence' says an evidence gap is a finding, not poor performance",
+    await p.getByText("An evidence gap is a finding, not a sign of poor performance.").first().isVisible());
+  check("domain page: linked indicators at the top, as a starting point only",
+    (await p.getByRole("heading", { name: "Indicators linked to this domain" }).isVisible()) &&
+    (await p.getByText("A starting point only.", { exact: false }).isVisible()));
+  check("domain page: Domain 1 shows its linked indicator (CTH-01)", await p.locator("#linked-indicators + p + ul").getByText("CTH-01").isVisible());
+
+  await p.locator('input[name="q-1.1-response"][value="supported"]').check();
+  await p.getByLabel("Supporting evidence").first().fill(`Made-up evidence from another source ${MARK}`);
+  await p.locator('input[name="q-1.2-response"][value="insufficient"]').check();
+  await p.getByLabel("Interpretation").nth(1).fill("Made-up interpretation");
+  await p.getByText(savedRe).waitFor();
+  check("progress count on the domain button: '2 of 3 questions answered'",
+    await p.getByRole("link", { name: "Domain 1 · 2 of 3 questions answered" }).isVisible());
+
+  await p.getByRole("link", { name: /^Domain 3/ }).click();
+  await p.waitForURL(base + "/assessment/3");
+  await p.getByRole("heading", { name: "Domain 3 of 5: Service Delivery and Capacity" }).waitFor();
+  check("Domain 3: suggested domains are marked until reviewed", await p.getByText("Domain suggested, not yet reviewed").first().isVisible());
+  check("Domain 3: CTH-01 (linked to Domain 1) is not shown", (await p.locator("#linked-indicators + p + ul").getByText("CTH-01").count()) === 0);
+  await p.getByRole("link", { name: /^Domain 1/ }).click();
+  await p.waitForURL(base + "/assessment/1");
+  await p.getByText("Question 1.1:").waitFor();
+  check("back on Domain 1: answers and notes are still there",
+    (await p.locator('input[name="q-1.1-response"][value="supported"]').isChecked()) &&
+    (await p.getByLabel("Supporting evidence").first().inputValue()) === `Made-up evidence from another source ${MARK}`);
+  await p.reload();
+  await p.getByText("Question 1.1:").waitFor();
+  const d1 = (await saved(p)).domains["1"].answers;
+  check("after refresh: Domain 1 answers saved exactly",
+    d1["1.1"].response === "supported" && d1["1.2"].response === "insufficient" && d1["1.3"].response === null &&
+    d1["1.2"].interpretation === "Made-up interpretation" && (await p.locator('input[name="q-1.2-response"][value="insufficient"]').isChecked()));
+  await p.getByRole("button", { name: "Clear answer to question 1.2" }).click();
+  await p.getByText(savedRe).waitFor();
+  check("Clear answer returns the question to unanswered (1 of 3)",
+    (await saved(p)).domains["1"].answers["1.2"].response === null && (await p.getByRole("link", { name: "Domain 1 · 1 of 3 questions answered" }).isVisible()));
+  await p.locator('input[name="q-1.3-response"][value="not_applicable"]').check();
+  await p.getByText(savedRe).waitFor();
+  check("'Not applicable' counts as answered (2 of 3)", await p.getByRole("link", { name: "Domain 1 · 2 of 3 questions answered" }).isVisible());
+  await p.getByLabel("Implementation challenges").fill("Made-up challenge");
+  await p.getByLabel("Evidence gaps / missing information").fill("Made-up gap");
+  await p.getByText(savedRe).waitFor();
+  check("domain findings saved", (await saved(p)).domains["1"].challenges === "Made-up challenge" && (await saved(p)).domains["1"].evidenceGaps === "Made-up gap");
+  const domainText = await p.locator("main").innerText();
+  check("no score, total or percentage on the domain page",
+    !/\bscore|\btotal|average|rating|\d+\s*%(?![^\n]*(Target|target))|of 15/i.test(domainText.replace(/95-110%|102\.5%|3%|<=5%|>=85%|≥ 80%|100%/g, "")));
+  check("Previous on Domain 1 goes to the Programme profile",
+    (await p.getByRole("link", { name: "← Previous: Programme profile" }).getAttribute("href")) === "/profile");
+  await p.goto(base + "/assessment/5");
+  await p.getByRole("heading", { name: "Domain 5 of 5: Data, Learning and Adaptation" }).waitFor();
+  check("Next on Domain 5 goes to Summary", (await p.getByRole("link", { name: "Next: Summary →" }).getAttribute("href")) === "/summary");
+  check("Domain 5: no linked indicators message", await p.getByText("No indicators are linked to this domain yet.").isVisible());
+  await p.setViewportSize({ width: 768, height: 1000 });
+  await p.goto(base + "/assessment/1");
+  await p.getByText("Question 1.1:").waitFor();
+  check("domain page at tablet width: no sideways scrolling", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await p.setViewportSize({ width: 1280, height: 800 });
+  const ro5 = await ctx.newPage();
+  await ro5.goto(base + "/assessment/1");
+  await ro5.getByText("This assessment is open for editing in another tab or window.").waitFor();
+  await ro5.getByText("Question 1.1:").waitFor();
+  check("read-only tab: answers visible but radio buttons and notes locked",
+    (await ro5.locator('input[name="q-1.1-response"][value="supported"]').isChecked()) &&
+    (await ro5.locator('input[name="q-1.1-response"][value="supported"]').isDisabled()) &&
+    (await ro5.getByLabel("Supporting evidence").first().isDisabled()));
+  await ro5.close();
 
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));
