@@ -390,6 +390,11 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
 - **Browser-check improvements** (from the Ticket 6 review, non-blocking):
   - include Domains 2 and 4 in the demo-banner check (currently Home, Profile, Domains 1, 3, 5, Summary, Decision and Report);
   - make the Domain 3 demo check actually look for DEMO-06's suggested-domain label, or correct its description (it currently checks only that 3.3 is Not applicable).
+- **Summary improvements** (from the Ticket 7 review, non-blocking):
+  - make unreviewed suggested domain mappings visible on the Summary even when the indicator is neither a key indicator nor "No data";
+  - strengthen the summary tests: check the exact permitted summary structure, and confirm the original assessment record is unchanged after summarising;
+  - show the evidence-gap explanation for unlinked indicators marked "No data";
+  - consider simple links between the five domain sections on the Summary page.
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 
