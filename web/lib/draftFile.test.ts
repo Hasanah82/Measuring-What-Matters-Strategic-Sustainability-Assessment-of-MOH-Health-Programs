@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AssessmentSchema, SCHEMA_VERSION } from "./assessment";
 import { createDemoAssessment } from "./demo";
-import { DRAFT_MAX_BYTES, backupFileName, draftFileName, draftFileText, fileSafeName, readDraftFile } from "./draftFile";
+import { BROWSER_STORAGE_MAX_CHARS, DRAFT_MAX_BYTES, backupFileName, draftFileName, draftFileText, draftSizeProblem, fileSafeName, makeDraftFile, readDraftFile } from "./draftFile";
+import { newIndicator, newExpenditure } from "./existingData";
 
 const NOW = new Date(2026, 11, 4, 16, 45); // local time 4 Dec 2026, 16:45
 let n = 0;
@@ -51,7 +52,7 @@ describe("main path: download then open restores everything exactly", () => {
 
 describe("files that are rejected (the current work is untouched)", () => {
   it("too large", () => {
-    expect(message(new Uint8Array(DRAFT_MAX_BYTES + 1))).toMatch(/too large.*at most 1 MB/);
+    expect(message(new Uint8Array(DRAFT_MAX_BYTES + 1))).toMatch(/too large \(17 MB\)\. A draft file is at most 16 MB\./);
   });
 
   it("empty", () => {
@@ -99,7 +100,58 @@ describe("files that are rejected (the current work is untouched)", () => {
 });
 
 describe("the file is a valid record", () => {
-  it("the downloaded text is exactly the record, laid out", () => {
+  it("the downloaded text is exactly the record, as compact JSON", () => {
+    expect(draftFileText(demo)).toBe(JSON.stringify(demo));
     expect(AssessmentSchema.safeParse(JSON.parse(draftFileText(demo))).success).toBe(true);
+  });
+});
+
+describe("one size policy for download and open (Ticket 10 must-fix 2)", () => {
+  it("the 16 MB limit is above the largest file a browser-stored assessment can make", () => {
+    // At most ~5.2 million characters in browser storage, at most 3 bytes each in the file.
+    expect(BROWSER_STORAGE_MAX_CHARS * 3).toBeLessThan(DRAFT_MAX_BYTES);
+  });
+
+  it("a very large assessment downloads and reopens exactly (round trip)", () => {
+    const big = structuredClone(demo);
+    const long = (n: number) => "Panjang ≥ teks “contoh” é ".repeat(Math.ceil(n / 26)).slice(0, n);
+    big.indicators = Array.from({ length: 1000 }, (_, i) => ({
+      ...newIndicator(`big-ind-${i}`),
+      code: `BIG-${i}`,
+      indicator: long(400),
+      target: long(100),
+      achievement: long(100),
+      remarks: long(1000),
+      level: "PeKa Sihat",
+      domain: ((i % 5) + 1) as 1 | 2 | 3 | 4 | 5,
+    }));
+    big.expenditure = Array.from({ length: 100 }, (_, i) => ({ ...newExpenditure(`big-exp-${i}`), year: `${2000 + i}`, remarks: long(500) }));
+    for (const d of Object.values(big.domains)) {
+      for (const a of Object.values(d.answers)) Object.assign(a, { evidence: long(10000), interpretation: long(5000), remarks: long(2000) });
+      d.challenges = long(5000);
+      d.evidenceGaps = long(5000);
+    }
+    big.decision.recommendations = Array.from({ length: 50 }, () => long(1000));
+    expect(AssessmentSchema.safeParse(big).success).toBe(true);
+    const made = makeDraftFile(big);
+    if (!made.ok) throw new Error(made.message);
+    expect(made.bytes).toBeLessThan(DRAFT_MAX_BYTES);
+    expect(made.text.length).toBeLessThan(BROWSER_STORAGE_MAX_CHARS); // it also fits in browser storage
+    const back = readDraftFile(new TextEncoder().encode(made.text));
+    if (!back.ok) throw new Error(back.message);
+    expect(back.record).toEqual(big);
+  });
+
+  it("a file that would be too large to reopen is refused, never shortened", () => {
+    const huge = structuredClone(demo);
+    huge.indicators = Array.from({ length: 900 }, (_, i) => ({ ...newIndicator(`h-${i}`), indicator: "é".repeat(20000) }));
+    const made = makeDraftFile(huge);
+    expect(made.ok).toBe(false);
+    expect(!made.ok && made.message).toMatch(/too large to save as a draft file .*limit is 16 MB.*No file was made and nothing was shortened/);
+  });
+
+  it("the size is checked before reading a chosen file", () => {
+    expect(draftSizeProblem(DRAFT_MAX_BYTES)).toBeNull();
+    expect(draftSizeProblem(DRAFT_MAX_BYTES + 1)).toMatch(/at most 16 MB/);
   });
 });

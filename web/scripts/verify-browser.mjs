@@ -982,13 +982,35 @@ try {
   await p.getByRole("link", { name: "Measuring What Matters" }).click();
   await p.waitForURL(base + "/");
   await p.getByRole("heading", { name: "Saved assessment" }).waitFor();
-  check("unsaved changes: Download draft is switched off, with an explanation",
+  check("unsaved changes: Download draft and Open draft are switched off, with an explanation (must-fix 3)",
     (await p.getByRole("button", { name: "Download draft" }).isDisabled()) &&
-    (await p.getByText("Download is not available while this tab has unsaved changes", { exact: false }).isVisible()));
+    (await p.getByRole("button", { name: "Open draft" }).isDisabled()) &&
+    (await p.getByText("Download and Open are not available while this tab has unsaved changes", { exact: false }).isVisible()));
+  const rawUnsaved = await raw(p);
+  await draftInput().setInputFiles(dlPath); // even if a file is chosen another way, nothing is replaced
+  await p.getByText("The draft was not opened because this tab has unsaved changes", { exact: false }).waitFor();
+  check("unsaved changes: choosing a draft anyway is refused; nothing replaced, typing kept",
+    (await raw(p)) === rawUnsaved && (await p.getByRole("alertdialog").count()) === 0);
   await p.evaluate(() => { window.__failNow = false; });
   await p.getByRole("button", { name: "Try again" }).click();
   await p.getByText(savedRe).waitFor();
-  check("once saved, Download draft is available again", !(await p.getByRole("button", { name: "Download draft" }).isDisabled()));
+  check("once saved, Download draft and Open draft are available again",
+    !(await p.getByRole("button", { name: "Download draft" }).isDisabled()) && !(await p.getByRole("button", { name: "Open draft" }).isDisabled()));
+
+  // Must-fix 1: the size is checked before reading; reading failures are reported.
+  const rawBeforeHuge = await raw(p);
+  await draftInput().setInputFiles({ name: "huge.json", mimeType: "application/json", buffer: Buffer.alloc(16 * 1024 * 1024 + 1, 0x20) });
+  await p.getByText("This file is too large (17 MB). A draft file is at most 16 MB.").waitFor();
+  check("a file over 16 MB is refused before it is read; nothing changes", (await raw(p)) === rawBeforeHuge);
+  const readFail = await browser.newContext({ storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: KEY, value: dlText }] }] } });
+  await readFail.addInitScript(() => { Blob.prototype.arrayBuffer = () => Promise.reject(new Error("read failed")); });
+  const rf = await readFail.newPage();
+  await rf.goto(base + "/");
+  await rf.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  await rf.locator('input[type="file"][accept=".json,application/json"]').setInputFiles(dlPath);
+  await rf.getByText("The browser could not read this file. Please check the file and try again.").waitFor();
+  check("if the browser cannot read the file, a clear message appears and nothing changes", (await rf.evaluate((k) => localStorage.getItem(k), KEY)) === dlText);
+  await readFail.close();
 
   // A read-only tab can download but not open.
   const ro10 = await ctx.newPage();

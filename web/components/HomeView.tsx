@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { Assessment } from "@/lib/assessment";
-import { backupFileName, draftFileName, draftFileText, readDraftFile } from "@/lib/draftFile";
+import { backupFileName, draftFileName, draftSizeProblem, makeDraftFile, readDraftFile } from "@/lib/draftFile";
 import { reportPrintBlock } from "@/lib/report";
 import { parseSaved } from "@/lib/storage";
 import type { ActionResult } from "@/lib/store";
@@ -41,6 +41,8 @@ const FAILED: Record<Exclude<ActionResult, { ok: true }>["reason"], string> = {
   full: "This could not be done because this browser's storage is full. Nothing was changed.",
   unavailable: "This could not be done because this browser is not allowing the app to save. Nothing was changed.",
   "not-allowed": "This tab cannot change the assessment. Nothing was changed.",
+  unsaved:
+    "The draft was not opened because this tab has unsaved changes, or the assessment was changed elsewhere. Use the message at the top of the page to save or copy them first. Nothing was replaced.",
 };
 
 export function HomeView() {
@@ -92,7 +94,12 @@ export function HomeView() {
       setMessage("The saved assessment could not be read, so no draft file was made.");
       return;
     }
-    saveFile(draftFileText(saved.record), draftFileName(saved.record.profile.programmeName, new Date()), "application/json");
+    const file = makeDraftFile(saved.record);
+    if (!file.ok) {
+      setMessage(file.message);
+      return;
+    }
+    saveFile(file.text, draftFileName(saved.record.profile.programmeName, new Date()), "application/json");
   }
 
   function downloadBackup() {
@@ -107,7 +114,26 @@ export function HomeView() {
     setFileError(null);
     setMessage(null);
     if (!file) return;
-    const result = readDraftFile(new Uint8Array(await file.arrayBuffer()));
+    // Never open over unsaved or conflicting work.
+    store.flush();
+    if (reportPrintBlock(store.getSnapshot().status, store.hasUnsavedChanges()) !== null) {
+      setFileError(FAILED.unsaved);
+      return;
+    }
+    // Check the size before the browser reads the file.
+    const tooLarge = draftSizeProblem(file.size);
+    if (tooLarge) {
+      setFileError(tooLarge);
+      return;
+    }
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch {
+      setFileError("The browser could not read this file. Please check the file and try again.");
+      return;
+    }
+    const result = readDraftFile(bytes);
     if (!result.ok) {
       setFileError(result.message);
       return;
@@ -125,15 +151,20 @@ export function HomeView() {
           </button>
         )}
         {canEdit && (
-          <button type="button" onClick={() => fileInput.current?.click()} className={secondary}>
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            disabled={downloadBlock !== null}
+            className={secondary}
+          >
             Open draft
           </button>
         )}
       </div>
-      {withDownload && downloadBlock && (
+      {downloadBlock && (
         <p className="mt-1 text-sm text-red-800">
-          Download is not available while this tab has unsaved changes or the assessment was changed elsewhere. See the
-          message at the top of the page.
+          Download and Open are not available while this tab has unsaved changes or the assessment was changed
+          elsewhere. See the message at the top of the page.
         </p>
       )}
       <p className="mt-2 text-xs text-slate-600">{DRAFT_NOTE}</p>

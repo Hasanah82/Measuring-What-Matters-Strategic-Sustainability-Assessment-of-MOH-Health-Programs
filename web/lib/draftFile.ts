@@ -8,7 +8,16 @@ import { AssessmentSchema, SCHEMA_VERSION, type Assessment } from "./assessment"
  * checked before anything changes.
  */
 
-export const DRAFT_MAX_BYTES = 1024 * 1024; // 1 MB
+/**
+ * One size limit for both downloading and opening a draft file: 16 MB.
+ * A browser stores at most about 5.2 million characters for this app
+ * (measured in Chrome), and a character takes at most 3 bytes in the file,
+ * so the largest assessment a browser can hold makes a file of at most
+ * about 15.7 MB. Every draft the app can save can therefore be reopened.
+ */
+export const DRAFT_MAX_BYTES = 16 * 1024 * 1024; // 16 MB
+export const BROWSER_STORAGE_MAX_CHARS = 5 * 1024 * 1024; // about 5.2 million characters
+const LIMIT_TEXT = "16 MB";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -39,9 +48,34 @@ export function backupFileName(now: Date): string {
   return `MWM-saved-data-backup-${fileStamp(now)}.txt`;
 }
 
-/** The file's text: the saved record, nicely laid out. */
+/** The file's text: the saved record as compact JSON (the same form the browser stores). */
 export function draftFileText(record: Assessment): string {
-  return `${JSON.stringify(record, null, 2)}\n`;
+  return JSON.stringify(record);
+}
+
+export type DraftMakeResult = { ok: true; text: string; bytes: number } | { ok: false; message: string };
+
+/**
+ * Makes the draft file, or refuses if it would be larger than the app can
+ * open again. Nothing is ever shortened.
+ */
+export function makeDraftFile(record: Assessment): DraftMakeResult {
+  const text = draftFileText(record);
+  const bytes = new TextEncoder().encode(text).length;
+  if (bytes > DRAFT_MAX_BYTES) {
+    return {
+      ok: false,
+      message: `This assessment is too large to save as a draft file (${Math.ceil(bytes / (1024 * 1024))} MB; the limit is ${LIMIT_TEXT}). No file was made and nothing was shortened.`,
+    };
+  }
+  return { ok: true, text, bytes };
+}
+
+/** Checked before the browser reads a chosen file. */
+export function draftSizeProblem(size: number): string | null {
+  return size > DRAFT_MAX_BYTES
+    ? `This file is too large (${Math.ceil(size / (1024 * 1024))} MB). A draft file is at most ${LIMIT_TEXT}.`
+    : null;
 }
 
 export type DraftReadResult = { ok: true; record: Assessment } | { ok: false; message: string };
@@ -51,9 +85,8 @@ const NOT_A_DRAFT = "This file is not a Measuring What Matters draft file.";
 /** The four checks: size, readable JSON, a version this app understands, the shape check. */
 export function readDraftFile(bytes: Uint8Array): DraftReadResult {
   const fail = (message: string): DraftReadResult => ({ ok: false, message });
-  if (bytes.length > DRAFT_MAX_BYTES) {
-    return fail(`This file is too large (${Math.ceil(bytes.length / 1024)} KB). A draft file is at most 1 MB.`);
-  }
+  const tooLarge = draftSizeProblem(bytes.length);
+  if (tooLarge) return fail(tooLarge);
   if (bytes.length === 0) return fail("This file is empty.");
 
   let text: string;

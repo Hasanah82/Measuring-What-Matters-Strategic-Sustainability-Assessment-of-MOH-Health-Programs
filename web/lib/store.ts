@@ -60,7 +60,7 @@ export interface Snapshot {
 
 export type ActionResult =
   | { ok: true }
-  | { ok: false; reason: "changed" | "full" | "unavailable" | "not-allowed" };
+  | { ok: false; reason: "changed" | "full" | "unavailable" | "not-allowed" | "unsaved" };
 
 export const AUTOSAVE_DELAY_MS = 400;
 
@@ -254,6 +254,10 @@ export class AssessmentStore {
    * fresh save stamp in this browser.
    */
   openDraft(record: Assessment, token: string | null): ActionResult {
+    // Never replace work that is not saved: save first, then refuse if
+    // anything is still unsaved or in conflict (Ticket 10 must-fix).
+    this.flush();
+    if (this.dirty || this.snap.status === "conflict") return { ok: false, reason: "unsaved" };
     return this.replaceWith({ ...record, saveId: this.makeId(), lastSavedAt: this.now().toISOString() }, token);
   }
 
