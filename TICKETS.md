@@ -422,6 +422,12 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
   - return keyboard focus to the option radio group after *Clear choice*;
   - make clear in the unsaved-changes list that recommendations are numbered by position (for example after one is removed).
 - **Report improvements** (from the Ticket 9 review, non-blocking): six findings accepted as non-blocking by Dr Hasanah. *Details to be added from the review text.*
+- **Draft file improvements** (from the Ticket 10 review, non-blocking):
+  - prevent overlapping file selections from creating out-of-date confirmations;
+  - strengthen tests for keeping unsaved typing and for failed replacement writes;
+  - add a browser check that script-like content in an opened draft is displayed as ordinary text;
+  - show an error when a damaged-data backup cannot be read or created;
+  - reject an invalid Open action explicitly instead of falling through to Reset.
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 
