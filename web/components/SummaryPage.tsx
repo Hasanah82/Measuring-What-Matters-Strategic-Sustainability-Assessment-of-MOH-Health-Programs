@@ -59,6 +59,15 @@ function SummaryBody({ summary }: { summary: ReturnType<typeof summarise> }) {
         programme or any domain. Counts are numbers of questions or indicators, shown for each domain separately. To
         change anything, use the domain pages.
       </p>
+      <nav aria-label="Domains on this page" className="text-sm">
+        <span className="font-medium text-slate-700">Go to: </span>
+        {summary.domains.map((d, i) => (
+          <span key={d.domain}>
+            {i > 0 && " · "}
+            <a href={`#summary-d${d.domain}`} className="text-teal-800 underline">Domain {d.domain}</a>
+          </span>
+        ))}
+      </nav>
       {summary.domains.map((d) => (
         <DomainSection key={d.domain} d={d} />
       ))}
@@ -70,6 +79,9 @@ function SummaryBody({ summary }: { summary: ReturnType<typeof summarise> }) {
             <Link href="/profile" className="font-medium text-teal-800 underline">Programme profile</Link> step.
           </p>
           <IndicatorList items={summary.unlinkedIndicators} />
+          {summary.unlinkedIndicators.some((i) => i.targetMet === "no_data") && (
+            <p className="mt-2 text-sm text-slate-600">{EVIDENCE_GAP_NOTE}</p>
+          )}
         </section>
       )}
     </div>
@@ -112,6 +124,17 @@ export function DomainSection({ d, inReport = false }: { d: DomainSummary; inRep
         <div className="mt-4">
           <H3 className="font-semibold text-slate-900">Key indicators</H3>
           <IndicatorList items={d.keyIndicators} />
+        </div>
+      )}
+
+      {d.suggestedIndicators.length > 0 && (
+        <div className="mt-4">
+          <H3 className="font-semibold text-slate-900">Indicators with a suggested domain (not yet reviewed)</H3>
+          <p className="text-sm text-slate-600">
+            The app suggested this domain from the GMEC dimension. The assessment team should confirm or change it on
+            the Programme profile step.
+          </p>
+          <IndicatorList items={d.suggestedIndicators} />
         </div>
       )}
 
