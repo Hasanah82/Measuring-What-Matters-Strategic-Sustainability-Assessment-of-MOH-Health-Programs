@@ -15,6 +15,15 @@ export function answeredCount(record: Assessment, domain: DomainNumber): { answe
   return { answered, questions: d.questions.length };
 }
 
+/**
+ * For the domain page: the same indicators with key indicators first;
+ * otherwise the existing order is kept.
+ */
+export function linkedIndicatorsKeyFirst(record: Assessment, domain: DomainNumber): Indicator[] {
+  const linked = indicatorsForDomain(record, domain);
+  return [...linked.filter((i) => i.keyIndicator === true), ...linked.filter((i) => i.keyIndicator !== true)];
+}
+
 /** The indicators the team (or a CSV suggestion) has linked to this domain, in list order. */
 export function indicatorsForDomain(record: Assessment, domain: DomainNumber): Indicator[] {
   return record.indicators.filter((i) => i.domain === domain);
