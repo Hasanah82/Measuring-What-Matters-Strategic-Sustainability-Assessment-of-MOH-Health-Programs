@@ -1,4 +1,4 @@
-// Real-browser checks for Measuring What Matters (Tickets 1 to 9).
+// Real-browser checks for Measuring What Matters (Tickets 1 to 10).
 //
 // How to run (see README.md):
 //   npm run build && npm start          (in one terminal)
@@ -9,6 +9,7 @@
 // code 1 if anything fails.
 
 import { chromium } from "playwright";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const SAMPLE_CSV = fileURLToPath(new URL("../test-fixtures/gmec-sample-made-up.csv", import.meta.url));
@@ -74,7 +75,7 @@ try {
   await p.getByText("There is no saved assessment in this browser.").waitFor();
   check("fresh Home: no saved assessment, nothing written", (await writes(p)) === 0 && (await saved(p)) === null);
   check("privacy notice: not encrypted, no patient data",
-    (await p.getByText("not encrypted").isVisible()) && (await p.getByText("Do not enter patient-level").first().isVisible()));
+    (await p.locator("aside").getByText("not encrypted").isVisible()) && (await p.getByText("Do not enter patient-level").first().isVisible()));
 
   await p.getByRole("button", { name: "Start new assessment" }).click();
   await p.waitForURL(base + "/profile");
@@ -917,6 +918,119 @@ try {
   if (await p.getByRole("button", { name: "Yes, discard and reload" }).count()) await p.getByRole("button", { name: "Yes, discard and reload" }).click();
   await p.getByRole("heading", { name: "At a glance" }).waitFor();
   check("after reload: the latest saved version can be printed", !(await p.getByRole("button", { name: "Print / Save as PDF" }).isDisabled()));
+
+  // ---------- Ticket 10: draft file (demo) ----------
+  const draftInput = () => p.locator('input[type="file"][accept=".json,application/json"]');
+  await p.goto(base + "/");
+  await p.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  check("draft file: the not-encrypted / MOH rules / one-person note is shown",
+    await p.getByText("The draft file is not encrypted and contains the whole assessment.", { exact: false }).isVisible());
+  const before10 = await saved(p);
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Download draft" }).click()]);
+  const dlPath = await dl.path();
+  const dlText = await readFile(dlPath, "utf8");
+  check("Download draft: file name with file-safe programme name and local date and time",
+    /^MWM-draft-PeKa-Sihat-demo-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+  check("Download draft: the file is exactly the saved assessment", JSON.stringify(JSON.parse(dlText)) === JSON.stringify(before10));
+
+  // Reset, then open the file: everything returns.
+  await p.getByRole("button", { name: "Reset" }).click();
+  await p.getByRole("button", { name: "Yes, delete it" }).click();
+  await p.getByText("There is no saved assessment in this browser.").waitFor();
+  await draftInput().setInputFiles(dlPath);
+  await p.getByText("Open this draft file?").waitFor();
+  check("Open draft asks first, showing the file's programme and that nothing is replaced",
+    (await p.getByRole("alertdialog").getByText("PeKa Sihat (demo)").isVisible()) &&
+    (await p.getByText("There is no saved assessment in this browser to replace.").isVisible()));
+  await p.getByRole("button", { name: "Yes, open the draft" }).click();
+  await p.waitForURL(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
+  const after10 = await saved(p);
+  const strip = (r) => ({ ...r, saveId: "", lastSavedAt: "" });
+  check("after opening: every input is back (indicators, expenditure, answers, decision), same assessment",
+    JSON.stringify(strip(after10)) === JSON.stringify(strip(before10)) && after10.assessmentId === before10.assessmentId &&
+    (await p.getByLabel("Programme name").inputValue()) === "PeKa Sihat (demo)");
+
+  // A photo and a newer-version file are refused; nothing changes.
+  await p.goto(base + "/");
+  await p.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  const raw10 = await raw(p);
+  await draftInput().setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0xff]) });
+  await p.getByText("The draft file was not opened.").waitFor();
+  check("a photo is refused with a clear message; nothing changes",
+    (await p.getByText("not a Measuring What Matters draft file", { exact: false }).isVisible()) &&
+    (await p.getByText("Your current work has not been changed.").isVisible()) && (await raw(p)) === raw10);
+  await draftInput().setInputFiles({ name: "newer.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...before10, version: 2 })) });
+  await p.getByText(/made with a newer version of the app/).waitFor();
+  check("a newer-version draft is refused; nothing changes", (await raw(p)) === raw10);
+
+  // With a saved assessment, opening asks first and Cancel keeps it.
+  await draftInput().setInputFiles(dlPath);
+  await p.getByText("Open this draft file?").waitFor();
+  check("opening over saved work names what will be replaced and suggests downloading first",
+    (await p.getByText(/This replaces the saved assessment for PeKa Sihat \(demo\)/).isVisible()) &&
+    (await p.getByText("Tip: download your current draft first if you want to keep it.").isVisible()));
+  await p.getByRole("button", { name: "Cancel" }).click();
+  check("Cancel keeps the current assessment", (await raw(p)) === raw10);
+
+  // Unsaved changes block the download.
+  await p.goto(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
+  await p.evaluate(() => { window.__failNow = true; });
+  await p.getByLabel("Objectives").fill("Unsaved text that must not be downloaded");
+  await p.getByText("Not saved: this browser's storage is full.").waitFor();
+  await p.getByRole("link", { name: "Measuring What Matters" }).click();
+  await p.waitForURL(base + "/");
+  await p.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  check("unsaved changes: Download draft and Open draft are switched off, with an explanation (must-fix 3)",
+    (await p.getByRole("button", { name: "Download draft" }).isDisabled()) &&
+    (await p.getByRole("button", { name: "Open draft" }).isDisabled()) &&
+    (await p.getByText("Download and Open are not available while this tab has unsaved changes", { exact: false }).isVisible()));
+  const rawUnsaved = await raw(p);
+  await draftInput().setInputFiles(dlPath); // even if a file is chosen another way, nothing is replaced
+  await p.getByText("The draft was not opened because this tab has unsaved changes", { exact: false }).waitFor();
+  check("unsaved changes: choosing a draft anyway is refused; nothing replaced, typing kept",
+    (await raw(p)) === rawUnsaved && (await p.getByRole("alertdialog").count()) === 0);
+  await p.evaluate(() => { window.__failNow = false; });
+  await p.getByRole("button", { name: "Try again" }).click();
+  await p.getByText(savedRe).waitFor();
+  check("once saved, Download draft and Open draft are available again",
+    !(await p.getByRole("button", { name: "Download draft" }).isDisabled()) && !(await p.getByRole("button", { name: "Open draft" }).isDisabled()));
+
+  // Must-fix 1: the size is checked before reading; reading failures are reported.
+  const rawBeforeHuge = await raw(p);
+  await draftInput().setInputFiles({ name: "huge.json", mimeType: "application/json", buffer: Buffer.alloc(16 * 1024 * 1024 + 1, 0x20) });
+  await p.getByText("This file is too large (17 MB). A draft file is at most 16 MB.").waitFor();
+  check("a file over 16 MB is refused before it is read; nothing changes", (await raw(p)) === rawBeforeHuge);
+  const readFail = await browser.newContext({ storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: KEY, value: dlText }] }] } });
+  await readFail.addInitScript(() => { Blob.prototype.arrayBuffer = () => Promise.reject(new Error("read failed")); });
+  const rf = await readFail.newPage();
+  await rf.goto(base + "/");
+  await rf.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  await rf.locator('input[type="file"][accept=".json,application/json"]').setInputFiles(dlPath);
+  await rf.getByText("The browser could not read this file. Please check the file and try again.").waitFor();
+  check("if the browser cannot read the file, a clear message appears and nothing changes", (await rf.evaluate((k) => localStorage.getItem(k), KEY)) === dlText);
+  await readFail.close();
+
+  // A read-only tab can download but not open.
+  const ro10 = await ctx.newPage();
+  await ro10.goto(base + "/");
+  await ro10.getByText("This assessment is open for editing in another tab or window.").waitFor();
+  await ro10.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  check("read-only tab: Download draft available, Open draft not",
+    (await ro10.getByRole("button", { name: "Download draft" }).isEnabled()) && (await ro10.getByRole("button", { name: "Open draft" }).count()) === 0);
+  await ro10.close();
+
+  // Damaged saved data: backup download, exactly as it is.
+  await p.evaluate((k) => localStorage.setItem(k, "{broken saved data"), KEY);
+  await p.reload();
+  await p.getByText("cannot be read").waitFor();
+  const [bk] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Download the saved data as it is" }).click()]);
+  check("damaged data: 'Download the saved data as it is' gives an exact backup",
+    /^MWM-saved-data-backup-\d{4}-\d{2}-\d{2}-\d{4}\.txt$/.test(bk.suggestedFilename()) && (await readFile(await bk.path(), "utf8")) === "{broken saved data");
+  await p.getByRole("button", { name: "Delete the saved data" }).click();
+  await p.getByRole("button", { name: "Yes, delete it" }).click();
+  await p.getByText("There is no saved assessment in this browser.").waitFor();
 
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));

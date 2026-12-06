@@ -375,6 +375,13 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
   - Main path: a valid file is accepted, with indicators and expenditure restored exactly.
   - Wrong shape, file too large, not JSON, and newer version are each rejected.
 
+- **Decided (Dr Hasanah):**
+  - File name: `MWM-draft-<programme name>-<download date>-<time>.json`, for example `MWM-draft-PeKa-Sihat-2026-12-04-1645.json`, with the programme name made safe for file names. Date and time are the computer's local time when downloading.
+  - *Download draft* and *Open draft* are on **Home only**. The file contains exactly the saved assessment (read from browser storage). Download is switched off while the tab has unsaved changes or a conflict. Read-only tabs can download but not open.
+  - A note by the buttons: the draft file is not encrypted, contains the whole assessment, must be stored and shared according to MOH document rules, and only one person should work on the live draft at a time.
+  - Opening uses the Start new safeguards (only the exact version confirmed is replaced; unsaved typing is never discarded). The question shows the file's programme name, last saved date and whether it is the demo, what will be replaced, and suggests downloading the current draft first.
+  - **Damaged or other-format saved data** gets *Download the saved data as it is*, as a backup before deleting; the app cannot open such a file, and says so.
+
 **Out of scope:** Passwords or encryption (decided in SYSTEM_DESIGN.md), merging two drafts, sending files from the app, cloud storage.
 
 **Data touched:** The whole record is **exported**, and **replaced** on open, only after the user confirms.
@@ -415,6 +422,12 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
   - return keyboard focus to the option radio group after *Clear choice*;
   - make clear in the unsaved-changes list that recommendations are numbered by position (for example after one is removed).
 - **Report improvements** (from the Ticket 9 review, non-blocking): six findings accepted as non-blocking by Dr Hasanah. *Details to be added from the review text.*
+- **Draft file improvements** (from the Ticket 10 review, non-blocking):
+  - prevent overlapping file selections from creating out-of-date confirmations;
+  - strengthen tests for keeping unsaved typing and for failed replacement writes;
+  - add a browser check that script-like content in an opened draft is displayed as ordinary text;
+  - show an error when a damaged-data backup cannot be read or created;
+  - reject an invalid Open action explicitly instead of falling through to Reset.
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 

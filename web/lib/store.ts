@@ -60,7 +60,7 @@ export interface Snapshot {
 
 export type ActionResult =
   | { ok: true }
-  | { ok: false; reason: "changed" | "full" | "unavailable" | "not-allowed" };
+  | { ok: false; reason: "changed" | "full" | "unavailable" | "not-allowed" | "unsaved" };
 
 export const AUTOSAVE_DELAY_MS = 400;
 
@@ -246,6 +246,25 @@ export class AssessmentStore {
   loadDemo(token: string | null): ActionResult {
     const now = this.now();
     return this.replaceWith({ ...createDemoAssessment(now, this.makeId), lastSavedAt: now.toISOString() }, token);
+  }
+
+  /**
+   * Opens a checked draft file in place of whatever is saved, with the same
+   * safeguards as startNew. The assessment keeps its identity; it gets a
+   * fresh save stamp in this browser.
+   */
+  openDraft(record: Assessment, token: string | null): ActionResult {
+    // Never replace work that is not saved: save first, then refuse if
+    // anything is still unsaved or in conflict (Ticket 10 must-fix).
+    this.flush();
+    if (this.dirty || this.snap.status === "conflict") return { ok: false, reason: "unsaved" };
+    return this.replaceWith({ ...record, saveId: this.makeId(), lastSavedAt: this.now().toISOString() }, token);
+  }
+
+  /** The saved text exactly as stored (for downloads), or null if nothing can be read. */
+  savedText(): string | null {
+    if (!this.storage) return null;
+    return readRaw(this.storage) ?? null;
   }
 
   private replaceWith(record: Assessment, token: string | null): ActionResult {

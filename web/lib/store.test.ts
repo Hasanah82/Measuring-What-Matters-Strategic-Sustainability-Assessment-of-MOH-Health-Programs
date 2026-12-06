@@ -588,3 +588,96 @@ describe("loading the PeKa Sihat demo", () => {
   });
 });
 
+describe("opening a draft file", () => {
+  const draft = () => {
+    const d = savedRecord("Opened from a draft file");
+    d.assessmentId = "draft-assessment-0001";
+    d.saveId = "draft-save-0001";
+    return d;
+  };
+
+  it("replaces the confirmed version, keeps the assessment's identity and gives a fresh save stamp", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    expect(s.openDraft(draft(), s.currentToken())).toEqual({ ok: true });
+    const saved = storage.saved();
+    expect(saved.profile.programmeName).toBe("Opened from a draft file");
+    expect(saved.assessmentId).toBe("draft-assessment-0001");
+    expect(saved.saveId).not.toBe("draft-save-0001");
+  });
+
+  it("an out-of-date question replaces nothing; unsaved typing is kept", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    storage.failWrites = "quota";
+    s.update((a) => (a.profile.objectives = "Unsaved typing"));
+    s.flush();
+    const token = s.currentToken();
+    storage.failWrites = false;
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Changed elsewhere")));
+    // Must-fix 3: unsaved typing blocks opening before anything else is checked.
+    expect(s.openDraft(draft(), token)).toEqual({ ok: false, reason: "unsaved" });
+    expect(s.getSnapshot().status).toBe("conflict");
+    expect(s.getSnapshot().record?.profile.objectives).toBe("Unsaved typing");
+    expect(storage.saved().profile.programmeName).toBe("Changed elsewhere");
+  });
+
+  it("is not possible from a read-only tab, which can still read the saved text", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "waiting");
+    expect(s.openDraft(draft(), s.currentToken())).toEqual({ ok: false, reason: "not-allowed" });
+    expect(s.savedText()).toBe(storage.raw());
+  });
+});
+
+describe("Open draft never replaces unsaved or conflicting work (Ticket 10 must-fix 3)", () => {
+  const draft = () => {
+    const d = savedRecord("Opened from a draft file");
+    d.assessmentId = "draft-assessment-0002";
+    return d;
+  };
+
+  it("refuses while saving has failed (unsaved changes), even for the confirmed version", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    storage.failWrites = "quota";
+    s.update((a) => (a.profile.objectives = "Unsaved typing"));
+    s.flush();
+    const before = storage.raw();
+    expect(s.openDraft(draft(), s.currentToken())).toEqual({ ok: false, reason: "unsaved" });
+    expect(storage.raw()).toBe(before);
+    expect(s.getSnapshot().record?.profile.objectives).toBe("Unsaved typing");
+    expect(s.hasUnsavedChanges()).toBe(true);
+  });
+
+  it("refuses while in conflict", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Changed elsewhere")));
+    s.externalChange();
+    expect(s.getSnapshot().status).toBe("conflict");
+    expect(s.openDraft(draft(), s.currentToken())).toEqual({ ok: false, reason: "unsaved" });
+    expect(storage.saved().profile.programmeName).toBe("Changed elsewhere");
+  });
+
+  it("saves pending typing first; if that works, the draft opens", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord()));
+    const s = tab(storage, "editing");
+    s.update((a) => (a.profile.objectives = "Typed, not yet auto-saved"));
+    const token = s.currentToken();
+    // The pending save happens inside openDraft, which changes the stored version: the
+    // question the user answered was about the version before that save, so it is refused.
+    expect(s.openDraft(draft(), token)).toEqual({ ok: false, reason: "changed" });
+    expect(storage.saved().profile.objectives).toBe("Typed, not yet auto-saved");
+    // Asked again (about the saved version), it opens.
+    expect(s.openDraft(draft(), s.currentToken())).toEqual({ ok: true });
+    expect(storage.saved().assessmentId).toBe("draft-assessment-0002");
+  });
+});
+
