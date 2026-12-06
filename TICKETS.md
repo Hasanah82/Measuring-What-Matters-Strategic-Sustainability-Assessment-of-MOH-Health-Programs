@@ -421,7 +421,13 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
   - extend browser checks for data preservation when changing the option, and for removing a recommendation (including Cancel);
   - return keyboard focus to the option radio group after *Clear choice*;
   - make clear in the unsaved-changes list that recommendations are numbered by position (for example after one is removed).
-- **Report improvements** (from the Ticket 9 review, non-blocking): six findings accepted as non-blocking by Dr Hasanah. *Details to be added from the review text.*
+- **Report improvements** (from the original Ticket 9 review, non-blocking; 3 Should fix, 3 Minor):
+  - *Should fix:* **Report production timestamp**: update the timestamp when preparing the report for printing, or rename it to reflect when the report was opened.
+  - *Should fix:* **Privacy reminder**: make clear that the report is generated locally, but printing destinations and exported copies may have privacy implications.
+  - *Should fix:* **Print layout testing**: test the actual A4 print width with long evidence, indicator names, remarks and next-step descriptions, to prevent content overflow.
+  - *Minor:* **Disclaimer in At a glance**: include the full proposed-recommendation disclaimer in this section.
+  - *Minor:* **Definition-list accessibility**: correct the use of `dt` and `dd` elements outside their parent definition list (`dl`).
+  - *Minor:* **Blank field explanation**: add a note: "A dash indicates information that has not been entered."
 - **Draft file improvements** (from the Ticket 10 review, non-blocking):
   - prevent overlapping file selections from creating out-of-date confirmations;
   - strengthen tests for keeping unsaved typing and for failed replacement writes;
