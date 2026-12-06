@@ -681,3 +681,32 @@ describe("Open draft never replaces unsaved or conflicting work (Ticket 10 must-
   });
 });
 
+describe("Ticket 11: failed replacement writes change nothing", () => {
+  it.each(["startNew", "loadDemo", "openDraft"] as const)("%s: if the browser refuses to save, the saved and on-screen assessment are kept", (action) => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Kept")));
+    const s = tab(storage, "editing");
+    const before = storage.raw();
+    storage.failWrites = "quota";
+    const token = s.currentToken();
+    const draft = { ...savedRecord("From a draft"), assessmentId: "draft-assessment-0003" };
+    const result = action === "openDraft" ? s.openDraft(draft, token) : s[action](token);
+    expect(result).toEqual({ ok: false, reason: "full" });
+    expect(storage.raw()).toBe(before);
+    expect(s.getSnapshot().record?.profile.programmeName).toBe("Kept");
+    expect(s.getSnapshot().save).toEqual({ kind: "error", reason: "full" });
+  });
+
+  it("Reset that cannot remove the saved data reports it and keeps the assessment", () => {
+    const storage = new FakeStorage();
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedRecord("Kept")));
+    const s = tab(storage, "editing");
+    storage.removeItem = () => {
+      throw new Error("blocked");
+    };
+    expect(s.reset(s.currentToken())).toEqual({ ok: false, reason: "unavailable" });
+    expect(storage.saved().profile.programmeName).toBe("Kept");
+    expect(s.getSnapshot().status).toBe("ready");
+  });
+});
+

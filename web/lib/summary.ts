@@ -62,6 +62,8 @@ export interface DomainSummary {
   keyIndicators: SummaryIndicator[];
   /** Linked indicators with "No data": listed under this domain's evidence gaps. */
   noDataIndicators: SummaryIndicator[];
+  /** Linked indicators whose domain is still the app's suggestion (not yet reviewed). */
+  suggestedIndicators: SummaryIndicator[];
 }
 
 export interface Summary {
@@ -106,6 +108,7 @@ export function summarise(record: Assessment): Summary {
       indicatorCounts,
       keyIndicators: linked.filter((i) => i.keyIndicator === true).map(asSummaryIndicator),
       noDataIndicators: linked.filter((i) => i.targetMet === "no_data").map(asSummaryIndicator),
+      suggestedIndicators: linked.filter((i) => i.domainSuggested).map(asSummaryIndicator),
     };
   });
   return {

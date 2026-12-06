@@ -1,4 +1,4 @@
-// Real-browser checks for Measuring What Matters (Tickets 1 to 10).
+// Real-browser checks for Measuring What Matters (Tickets 1 to 11).
 //
 // How to run (see README.md):
 //   npm run build && npm start          (in one terminal)
@@ -10,8 +10,10 @@
 
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
+const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const SAMPLE_CSV = fileURLToPath(new URL("../test-fixtures/gmec-sample-made-up.csv", import.meta.url));
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -645,7 +647,7 @@ try {
   check("demo: loaded and saved, marked as demo, 10 DEMO indicators",
     d6.isDemo === true && d6.profile.programmeName === "PeKa Sihat (demo)" && d6.indicators.length === 10 &&
     (await p.getByLabel("Programme name").inputValue()) === "PeKa Sihat (demo)");
-  for (const path of ["/", "/profile", "/assessment/1", "/assessment/3", "/assessment/5", "/summary", "/decision", "/report"]) {
+  for (const path of ["/", "/profile", "/assessment/1", "/assessment/2", "/assessment/3", "/assessment/4", "/assessment/5", "/summary", "/decision", "/report"]) {
     await p.goto(base + path);
     await p.getByText(BANNER).first().waitFor();
   }
@@ -666,8 +668,11 @@ try {
     (await p.getByText("No data (evidence gap)").first().isVisible()));
   await p.goto(base + "/assessment/3");
   await p.getByText("Question 3.3:").waitFor();
-  check("demo Domain 3: 3.3 Not applicable; DEMO-06 still marked as suggested elsewhere",
-    await p.locator('input[name="q-3.3-response"][value="not_applicable"]').isChecked());
+  check("demo Domain 3: 3.3 Not applicable", await p.locator('input[name="q-3.3-response"][value="not_applicable"]').isChecked());
+  await p.goto(base + "/assessment/2");
+  await p.getByText("Question 2.1:").waitFor();
+  const demo06 = p.locator("#linked-indicators + p + ul li", { hasText: "DEMO-06" });
+  check("demo Domain 2: DEMO-06 is marked 'Domain suggested, not yet reviewed'", await demo06.getByText("Domain suggested, not yet reviewed").isVisible());
   const ro6 = await ctx.newPage();
   await ro6.goto(base + "/");
   await ro6.getByText("This assessment is open for editing in another tab or window.").waitFor();
@@ -1031,6 +1036,192 @@ try {
   await p.getByRole("button", { name: "Delete the saved data" }).click();
   await p.getByRole("button", { name: "Yes, delete it" }).click();
   await p.getByText("There is no saved assessment in this browser.").waitFor();
+
+  // ---------- Ticket 11: polish ----------
+  await p.goto(base + "/");
+  await p.getByRole("button", { name: "Load PeKa Sihat demo" }).click();
+  await p.waitForURL(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
+  // Domain pages: key indicators first, Type shown.
+  await p.goto(base + "/assessment/5");
+  await p.getByText("Question 5.1:").waitFor();
+  const d5codes = await p.locator("#linked-indicators + p + ul li").allInnerTexts();
+  check("domain page: key indicators listed first (DEMO-10 before DEMO-02)", d5codes[0].includes("DEMO-10") && d5codes[1].includes("DEMO-02"));
+  await p.goto(base + "/assessment/4");
+  await p.getByText("Question 4.1:").waitFor();
+  check("domain page: each indicator shows its Type (DEMO-08 Pelaporan)",
+    (await p.locator("#linked-indicators + p + ul li", { hasText: "DEMO-08" }).innerText()).includes("Type: Pelaporan"));
+  // Summary: unreviewed suggestion listed, Go to links.
+  await p.goto(base + "/summary");
+  await p.getByRole("heading", { name: "Domain 2: Financial Sustainability" }).waitFor();
+  const s2 = await p.locator('section[aria-labelledby="summary-d2"]').innerText();
+  check("summary: DEMO-06 listed as a suggested domain not yet reviewed (not key, not No data)",
+    /Indicators with a suggested domain \(not yet reviewed\)[\s\S]*DEMO-06/.test(s2));
+  await p.getByRole("navigation", { name: "Domains on this page" }).getByRole("link", { name: "Domain 4" }).click();
+  check("summary: 'Go to' links jump to a domain section", p.url().endsWith("#summary-d4"));
+  // Accept suggestion on Profile.
+  await p.goto(base + "/profile");
+  await p.getByRole("button", { name: "Edit Indicator DEMO-06" }).click();
+  await p.getByRole("button", { name: "Accept suggestion" }).click();
+  await p.getByText(savedRe).waitFor();
+  const i06 = (await saved(p)).indicators.find((i) => i.code === "DEMO-06");
+  check("Accept suggestion keeps the domain and removes the 'suggested' mark",
+    i06.domain === 2 && i06.domainSuggested === false && (await p.getByRole("button", { name: "Accept suggestion" }).count()) === 0);
+  await p.getByRole("button", { name: "Done" }).click();
+  // Decision: focus after Clear choice; removing a recommendation (Cancel, then Yes).
+  await p.goto(base + "/decision");
+  await p.getByRole("button", { name: "Clear choice" }).click();
+  await p.waitForFunction(() => document.activeElement?.id === "decision-option-continue");
+  check("decision: after Clear choice, keyboard focus is on the options", true);
+  const recsBefore = (await saved(p)).decision.recommendations;
+  await p.getByRole("button", { name: "Remove recommendation 2" }).click();
+  check("removing a recommendation asks first", await p.getByText("Remove recommendation 2?").isVisible());
+  await p.getByRole("button", { name: "Cancel" }).click();
+  check("Cancel keeps all recommendations", JSON.stringify((await saved(p)).decision.recommendations) === JSON.stringify(recsBefore));
+  await p.getByRole("button", { name: "Remove recommendation 2" }).click();
+  await p.getByRole("button", { name: "Yes, remove it" }).click();
+  await p.getByText(savedRe).waitFor();
+  check("confirmed removal removes only recommendation 2",
+    JSON.stringify((await saved(p)).decision.recommendations) === JSON.stringify([recsBefore[0], ...recsBefore.slice(2)]));
+  await p.locator("#decision-option-improve").check();
+  await p.getByText(savedRe).waitFor();
+  // Report: disclaimer in At a glance, privacy reminder, dash note, footer printed once at the end.
+  await p.goto(base + "/report");
+  await p.getByRole("heading", { name: "At a glance" }).waitFor();
+  check("report: full disclaimer in At a glance",
+    (await p.locator('section[aria-labelledby="r-glance"]').innerText()).includes(NOTE8));
+  check("report: privacy reminder about printing destinations and copies",
+    await p.getByText("a shared printer, a PDF saved to a shared or synced folder", { exact: false }).isVisible());
+  check("report: note that a dash means not entered", await p.getByText("A dash (—) indicates information that has not been entered.").isVisible());
+  await p.emulateMedia({ media: "print" });
+  check("report: the footer line is also printed once at the end",
+    await p.locator("article > p", { hasText: "Proposed recommendation, not an authorised decision." }).isVisible());
+  await p.emulateMedia({ media: "screen" });
+
+  // Report: "Report produced" is set at the moment of printing.
+  {
+    const demoText = await raw(p);
+    const c = await browser.newContext({ storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: KEY, value: demoText }] }] } });
+    const r = await c.newPage();
+    await r.clock.install({ time: new Date(2027, 0, 15, 10, 30) });
+    await r.goto(base + "/report");
+    await r.getByRole("heading", { name: "At a glance" }).waitFor();
+    const opened = await r.locator("header dl").innerText();
+    await r.clock.setSystemTime(new Date(2027, 0, 15, 11, 45));
+    await r.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    const printed = await r.locator("header dl").innerText();
+    check("report: 'Report produced' is updated at the moment of printing",
+      opened.includes("15 Jan 2027, 10:30") && printed.includes("15 Jan 2027, 11:45"), printed.split("\n").find((l) => l.startsWith("Report produced")));
+    await c.close();
+  }
+
+  // Report: very long text stays inside the A4 width.
+  {
+    const long = (await saved(p));
+    const word = "Panjang" + "x".repeat(300); // one very long unbroken "word"
+    long.indicators[0].indicator = `${word} ${"long indicator name ".repeat(40)}`;
+    long.indicators[0].remarks = word;
+    long.domains["1"].answers["1.1"].evidence = `${word} ${"evidence ".repeat(400)}`;
+    long.decision.nextSteps[0].action = `${word} ${"next step ".repeat(60)}`;
+    long.saveId = "long-text-0001";
+    const c = await browser.newContext({ viewport: { width: 703, height: 1000 }, storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: KEY, value: JSON.stringify(long) }] }] } });
+    const r = await c.newPage();
+    await r.goto(base + "/report");
+    await r.getByRole("heading", { name: "At a glance" }).waitFor();
+    await r.emulateMedia({ media: "print" });
+    const overflow = await r.evaluate(() => {
+      const a = document.querySelector("article");
+      const right = a.getBoundingClientRect().right + 1;
+      return [...a.querySelectorAll("*")].filter((el) => el.getBoundingClientRect().right > right).length;
+    });
+    const pdfLong = await r.pdf({ preferCSSPageSize: true });
+    check("report: very long evidence, names, remarks and next steps stay within the A4 width", overflow === 0 && pdfLong.length > 10000, `${overflow} elements overflow`);
+    await c.close();
+  }
+
+  // CSV import: cannot-be-undone wording; read failure.
+  await p.goto(base + "/profile");
+  await p.getByLabel("Programme name").waitFor();
+  await p.locator('input[type="file"][accept=".csv,text/csv"]').setInputFiles(SAMPLE_CSV);
+  await p.getByRole("alertdialog").waitFor();
+  check("CSV import question says replacing cannot be undone", await p.getByRole("alertdialog").getByText("This cannot be undone.").isVisible());
+  await p.getByRole("button", { name: "Cancel" }).click();
+  {
+    const c = await browser.newContext({ storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: KEY, value: await raw(p) }] }] } });
+    await c.addInitScript(() => { Blob.prototype.arrayBuffer = () => Promise.reject(new Error("read failed")); });
+    const r = await c.newPage();
+    await r.goto(base + "/profile");
+    await r.getByLabel("Programme name").waitFor();
+    await r.locator('input[type="file"][accept=".csv,text/csv"]').setInputFiles(SAMPLE_CSV);
+    await r.getByText("The browser could not read this file. Please check the file and try again.").waitFor();
+    check("CSV import: a clear message if the browser cannot read the file", true);
+    await c.close();
+  }
+
+  // Draft files: a newer choice closes an earlier question; script-like content stays text.
+  await p.goto(base + "/");
+  await p.getByRole("heading", { name: "Saved assessment" }).waitFor();
+  await draftInput().setInputFiles(dlPath);
+  await p.getByText("Open this draft file?").waitFor();
+  await draftInput().setInputFiles({ name: "photo2.jpg", mimeType: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]) });
+  await p.getByText("The draft file was not opened.").waitFor();
+  check("draft: choosing another file closes the question about the earlier one", (await p.getByText("Open this draft file?").count()) === 0);
+  {
+    const evil = JSON.parse(dlText);
+    evil.profile.objectives = '<img src=x onerror="window.__xss=1">';
+    evil.indicators[0].indicator = '<script>window.__xss=2</script>';
+    const c = await browser.newContext();
+    const r = await c.newPage();
+    await r.goto(base + "/");
+    await r.getByText("There is no saved assessment in this browser.").waitFor();
+    await r.locator('input[type="file"][accept=".json,application/json"]').setInputFiles({ name: "evil.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(evil)) });
+    await r.getByRole("button", { name: "Yes, open the draft" }).click();
+    await r.waitForURL(base + "/profile");
+    await r.getByLabel("Objectives").waitFor();
+    await r.goto(base + "/report");
+    await r.getByRole("heading", { name: "At a glance" }).waitFor();
+    check("draft: script-like content is shown as ordinary text and never runs",
+      (await r.evaluate(() => window.__xss)) === undefined &&
+      (await r.locator("article img").count()) === 0 &&
+      (await r.locator("article").innerText()).includes('<img src=x onerror="window.__xss=1">'));
+    await c.close();
+  }
+
+  // Accessibility (axe-core, developer-only) and keyboard use.
+  {
+    const c = await browser.newContext({ bypassCSP: true, storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: KEY, value: await raw(p) }] }] } });
+    const r = await c.newPage();
+    const pages = ["/", "/profile", "/assessment/1", "/assessment/5", "/summary", "/decision", "/report"];
+    const problems = [];
+    for (const path of pages) {
+      await r.goto(base + path);
+      await r.locator("main h1").first().waitFor();
+      await r.waitForTimeout(300);
+      if (path === "/profile") await r.getByRole("button", { name: "Edit Indicator DEMO-01" }).click();
+      await r.addScriptTag({ path: AXE });
+      const res = await r.evaluate(async () => {
+        const out = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
+        return out.violations.map((v) => `${v.id} (${v.impact}, ${v.nodes.length})`);
+      });
+      for (const v of res) problems.push(`${path}: ${v}`);
+    }
+    check("accessibility: no WCAG 2.1 A/AA problems found by axe-core on the main pages", problems.length === 0, problems.join("; "));
+    // Keyboard only: reach and fill a field, choose a response with the arrow keys.
+    await r.goto(base + "/profile");
+    await r.getByLabel("Programme name").waitFor();
+    let reached = false;
+    for (let i = 0; i < 40 && !reached; i++) {
+      await r.keyboard.press("Tab");
+      reached = await r.evaluate(() => document.activeElement?.id === "profile-programmeName");
+    }
+    check("keyboard: Profile fields can be reached with Tab", reached);
+    await r.goto(base + "/assessment/1");
+    await r.getByText("Question 1.1:").waitFor();
+    await r.locator('input[name="q-1.1-response"][value="partial"]').focus();
+    await r.keyboard.press("ArrowRight");
+    check("keyboard: arrow keys change the response", await r.locator('input[name="q-1.1-response"][value="not_supported"]').isChecked());
+    await c.close();
+  }
 
   // ---------- Nothing leaves the computer ----------
   const outside = net.filter((r) => !r.url.startsWith(base));

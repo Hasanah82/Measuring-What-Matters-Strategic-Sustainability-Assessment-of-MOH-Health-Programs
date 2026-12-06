@@ -94,6 +94,7 @@ export function DecisionPage() {
                   className="flex cursor-pointer items-start gap-3 rounded-md border border-slate-200 p-3 text-sm has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50"
                 >
                   <input
+                    id={`decision-option-${o.id}`}
                     type="radio"
                     name="decision-option"
                     value={o.id}
@@ -114,7 +115,12 @@ export function DecisionPage() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => edit((a) => void (a.decision.option = null))}
+                  onClick={() => {
+                    edit((a) => void (a.decision.option = null));
+                    // The Clear choice button disappears: return keyboard focus to the options.
+                    setFocusId(null);
+                    setTimeout(() => setFocusId("decision-option-continue"), 0);
+                  }}
                   className="font-medium text-teal-800 underline"
                 >
                   Clear choice

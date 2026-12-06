@@ -119,3 +119,41 @@ describe("no score of any kind (house rule 3)", () => {
     expect(Object.keys(s)).toEqual(["domains", "unlinkedIndicators"]);
   });
 });
+
+describe("Ticket 11: exact summary structure, suggestions, record unchanged", () => {
+  const demo = createDemoAssessment(NOW, makeId);
+
+  it("has exactly the permitted structure: nothing else can creep in", () => {
+    const s = summarise(demo);
+    expect(Object.keys(s)).toEqual(["domains", "unlinkedIndicators"]);
+    for (const d of s.domains) {
+      expect(Object.keys(d)).toEqual([
+        "domain", "name", "groups", "questionCounts", "challenges", "evidenceGaps",
+        "indicatorCounts", "keyIndicators", "noDataIndicators", "suggestedIndicators",
+      ]);
+      expect(Object.keys(d.groups)).toEqual(["strength", "attention", "concern", "gap", "notApplicable", "incomplete"]);
+      expect(Object.keys(d.questionCounts)).toEqual(["strength", "attention", "concern", "gap", "notApplicable", "incomplete"]);
+      expect(Object.keys(d.indicatorCounts)).toEqual(["yes", "partly", "no", "no_data", "notChosen"]);
+      for (const item of Object.values(d.groups).flat()) {
+        expect(Object.keys(item)).toEqual(["questionId", "questionText", "response", "evidence", "interpretation", "remarks"]);
+      }
+      for (const i of [...d.keyIndicators, ...d.noDataIndicators, ...d.suggestedIndicators]) {
+        expect(Object.keys(i)).toEqual(["code", "indicator", "targetMet", "domainSuggested"]);
+      }
+    }
+  });
+
+  it("leaves the original assessment record unchanged", () => {
+    const before = JSON.stringify(demo);
+    summarise(demo);
+    expect(JSON.stringify(demo)).toBe(before);
+  });
+
+  it("lists suggested-but-unreviewed indicators even if they are neither key nor No data", () => {
+    const d2 = summarise(demo).domains[1];
+    expect(d2.suggestedIndicators.map((i) => i.code)).toEqual(["DEMO-06"]);
+    expect(d2.keyIndicators.map((i) => i.code)).not.toContain("DEMO-06");
+    expect(d2.noDataIndicators.map((i) => i.code)).not.toContain("DEMO-06");
+  });
+});
+

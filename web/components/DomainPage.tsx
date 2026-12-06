@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LONG_TEXT_MAX, type Assessment, type Indicator } from "@/lib/assessment";
-import { answeredCount, indicatorsForDomain } from "@/lib/domainProgress";
+import { answeredCount, linkedIndicatorsKeyFirst } from "@/lib/domainProgress";
 import { DOMAINS, RESPONSE_OPTIONS, type ResponseId } from "@/lib/framework";
 import { DOMAIN_NUMBERS, type DomainNumber } from "@/lib/steps";
 import { useAssessment } from "./AssessmentProvider";
@@ -47,7 +47,7 @@ export function DomainPage({ n }: { n: DomainNumber }) {
         </p>
       ) : (
         <div className="mt-4 space-y-6">
-          <LinkedIndicators indicators={indicatorsForDomain(record, n)} />
+          <LinkedIndicators indicators={linkedIndicatorsKeyFirst(record, n)} />
 
           {domain.questions.map((q) => (
             <Question
@@ -161,6 +161,7 @@ function LinkedIndicators({ indicators }: { indicators: Indicator[] }) {
                 )}
               </p>
               <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+                <Field label="Type" value={ind.type ?? "Not yet chosen"} />
                 <Field label="Target" value={ind.target} />
                 <Field label="Achievement" value={ind.achievement} />
                 <Field label="Period" value={ind.period} />

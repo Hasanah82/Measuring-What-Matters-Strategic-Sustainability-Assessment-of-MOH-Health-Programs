@@ -421,13 +421,26 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
   - extend browser checks for data preservation when changing the option, and for removing a recommendation (including Cancel);
   - return keyboard focus to the option radio group after *Clear choice*;
   - make clear in the unsaved-changes list that recommendations are numbered by position (for example after one is removed).
-- **Report improvements** (from the Ticket 9 review, non-blocking): six findings accepted as non-blocking by Dr Hasanah. *Details to be added from the review text.*
+- **Report improvements** (from the original Ticket 9 review, non-blocking; 3 Should fix, 3 Minor):
+  - *Should fix:* **Report production timestamp**: update the timestamp when preparing the report for printing, or rename it to reflect when the report was opened.
+  - *Should fix:* **Privacy reminder**: make clear that the report is generated locally, but printing destinations and exported copies may have privacy implications.
+  - *Should fix:* **Print layout testing**: test the actual A4 print width with long evidence, indicator names, remarks and next-step descriptions, to prevent content overflow.
+  - *Minor:* **Disclaimer in At a glance**: include the full proposed-recommendation disclaimer in this section.
+  - *Minor:* **Definition-list accessibility**: correct the use of `dt` and `dd` elements outside their parent definition list (`dl`).
+  - *Minor:* **Blank field explanation**: add a note: "A dash indicates information that has not been entered."
 - **Draft file improvements** (from the Ticket 10 review, non-blocking):
   - prevent overlapping file selections from creating out-of-date confirmations;
   - strengthen tests for keeping unsaved typing and for failed replacement writes;
   - add a browser check that script-like content in an opened draft is displayed as ordinary text;
   - show an error when a damaged-data backup cannot be read or created;
   - reject an invalid Open action explicitly instead of falling through to Reset.
+
+- **Added by Dr Hasanah for Ticket 11:**
+  - **Report:** also print the footer line once at the end of the report, as a fallback (page footers only print in recent Chrome/Edge); check it appears in the PDF.
+  - **CSV import** (from the Ticket 4 review): the import question says clearly that replacing the indicator list cannot be undone.
+  - **CSV import** (from the Ticket 4 review): a clear error if the browser cannot read the chosen file.
+- **Decided for Ticket 11 (Dr Hasanah):** do all items above. The report's "Report produced" time is updated at the moment of printing. An accessibility checker (axe-core) is used as a developer-only tool in the browser checks. The full-app review uses a summary plus key source files, one round only (then must-fix only).
+- **After the pilot (not V1):** the other two Ticket 4 review items: stricter handling of malformed CSV quotes, and separate normalisation for the monitoring type.
 
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 

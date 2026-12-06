@@ -12,6 +12,7 @@ import {
   newExpenditure,
   newIndicator,
   setIndicatorDomain,
+  acceptSuggestedDomain,
 } from "@/lib/existingData";
 import { DOMAINS } from "@/lib/framework";
 import { useAssessment } from "./AssessmentProvider";
@@ -409,7 +410,9 @@ function IndicatorEditor({
           <div>
             <label htmlFor={id("domain")} className="block text-sm font-medium text-slate-800">Sustainability domain</label>
             {indicator.domainSuggested && indicator.domain !== null && (
-              <p className="text-xs text-slate-500">Suggested by the app. Change it if needed.</p>
+              <p id={id("domain-hint")} className="text-xs text-slate-500">
+                Suggested by the app. Accept it, or choose a different domain.
+              </p>
             )}
             <select
               id={id("domain")}
@@ -427,6 +430,16 @@ function IndicatorEditor({
                 </option>
               ))}
             </select>
+            {indicator.domainSuggested && indicator.domain !== null && (
+              <button
+                type="button"
+                onClick={() => change((ind) => acceptSuggestedDomain(ind))}
+                aria-describedby={id("domain-hint")}
+                className="mt-2 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
+              >
+                Accept suggestion
+              </button>
+            )}
           </div>
 
           <div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyAssessment } from "./assessment";
-import { answeredCount, indicatorsForDomain } from "./domainProgress";
-import { newIndicator } from "./existingData";
+import { answeredCount, indicatorsForDomain, linkedIndicatorsKeyFirst } from "./domainProgress";
+import { acceptSuggestedDomain, newIndicator } from "./existingData";
 import { DOMAINS } from "./framework";
 import { listUnsavedChanges } from "./unsaved";
 
@@ -64,3 +64,24 @@ describe("unsaved-changes names for domain answers", () => {
     ]);
   });
 });
+
+describe("Ticket 11: key indicators first, Accept suggestion", () => {
+  it("lists key indicators first on the domain page, otherwise keeping the order", () => {
+    const a = createEmptyAssessment(NOW);
+    a.indicators.push(
+      { ...newIndicator("a"), code: "A", domain: 1, keyIndicator: false },
+      { ...newIndicator("b"), code: "B", domain: 1, keyIndicator: true },
+      { ...newIndicator("c"), code: "C", domain: 1, keyIndicator: null },
+      { ...newIndicator("d"), code: "D", domain: 1, keyIndicator: true },
+    );
+    expect(linkedIndicatorsKeyFirst(a, 1).map((i) => i.code)).toEqual(["B", "D", "A", "C"]);
+    expect(indicatorsForDomain(a, 1).map((i) => i.code)).toEqual(["A", "B", "C", "D"]); // list order unchanged elsewhere
+  });
+
+  it("Accept suggestion keeps the domain and removes the 'suggested' mark", () => {
+    const i = { ...newIndicator("s"), domain: 2 as const, domainSuggested: true };
+    acceptSuggestedDomain(i);
+    expect(i).toMatchObject({ domain: 2, domainSuggested: false });
+  });
+});
+

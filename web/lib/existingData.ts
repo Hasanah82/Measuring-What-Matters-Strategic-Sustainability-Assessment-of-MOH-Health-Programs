@@ -76,6 +76,11 @@ export function setIndicatorDomain(indicator: Indicator, domain: Indicator["doma
   indicator.domainSuggested = false;
 }
 
+/** The team confirms the app's suggested domain without changing it ("Accept suggestion"). */
+export function acceptSuggestedDomain(indicator: Indicator): void {
+  if (indicator.domain !== null) indicator.domainSuggested = false;
+}
+
 /** How a row is named on screen: by its code or period if given, otherwise by its position. */
 export function indicatorName(indicator: Indicator, position: number): string {
   return indicator.code.trim() ? `Indicator ${indicator.code.trim()}` : `Indicator ${position}`;
