@@ -435,6 +435,13 @@ The other indicator fields (achievement, period, source, remarks, key indicator,
   - show an error when a damaged-data backup cannot be read or created;
   - reject an invalid Open action explicitly instead of falling through to Reset.
 
+- **Added by Dr Hasanah for Ticket 11:**
+  - **Report:** also print the footer line once at the end of the report, as a fallback (page footers only print in recent Chrome/Edge); check it appears in the PDF.
+  - **CSV import** (from the Ticket 4 review): the import question says clearly that replacing the indicator list cannot be undone.
+  - **CSV import** (from the Ticket 4 review): a clear error if the browser cannot read the chosen file.
+- **Decided for Ticket 11 (Dr Hasanah):** do all items above. The report's "Report produced" time is updated at the moment of printing. An accessibility checker (axe-core) is used as a developer-only tool in the browser checks. The full-app review uses a summary plus key source files, one round only (then must-fix only).
+- **After the pilot (not V1):** the other two Ticket 4 review items: stricter handling of malformed CSV quotes, and separate normalisation for the monitoring type.
+
 **Out of scope:** New features. Anything new goes into BRIEF.md first (house rule 2).
 
 **Data touched:** None new.
