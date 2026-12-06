@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AssessmentSchema, createEmptyAssessment } from "./assessment";
+import { summarise } from "./summary";
 import { DECISION_OPTIONS, evidenceGapReminder, newNextStep, PROPOSED_NOTE } from "./decision";
 import { createDemoAssessment } from "./demo";
 import { listUnsavedChanges } from "./unsaved";
@@ -82,10 +83,28 @@ describe("unsaved-changes names for the decision", () => {
     expect(listUnsavedChanges(saved, now)).toEqual([
       { label: "Decision: Proposed option", value: "Improve" },
       { label: "Decision: Justification", value: "Made-up justification" },
-      { label: "Recommendation 1", value: "First, edited" },
-      { label: "Recommendation 2", value: "(removed)" },
+      { label: "Recommendation 1 (numbered by position)", value: "First, edited" },
+      { label: "Recommendation 2 (numbered by position)", value: "(removed)" },
       { label: "Next step 1 (new): Action", value: "Made-up action" },
       { label: "Next step 1 (new): Responsible (role or designation)", value: "M&E officer" },
     ]);
   });
 });
+
+describe("Ticket 11: changing findings never changes the decision (behaviour)", () => {
+  it("editing answers, indicators and notes leaves the option, justification, recommendations and next steps exactly as they were", () => {
+    const a = createDemoAssessment(NOW, makeId);
+    const decisionBefore = JSON.stringify(a.decision);
+    // Change the findings in many ways, as a team might.
+    for (const d of Object.values(a.domains)) {
+      for (const ans of Object.values(d.answers)) ans.response = "not_supported";
+      d.evidenceGaps = "Everything changed";
+    }
+    for (const i of a.indicators) i.targetMet = "no";
+    // Everything that reads the findings runs, and nothing writes to the decision.
+    summarise(a);
+    evidenceGapReminder(a);
+    expect(JSON.stringify(a.decision)).toBe(decisionBefore);
+  });
+});
+

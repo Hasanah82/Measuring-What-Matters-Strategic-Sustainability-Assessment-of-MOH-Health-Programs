@@ -75,11 +75,11 @@ function compareDecision(saved: Assessment | null, current: Assessment, items: U
   }
   const oldRecs = before?.recommendations ?? [];
   now.recommendations.forEach((r, i) => {
-    if (i >= oldRecs.length) items.push({ label: `Recommendation ${i + 1} (new)`, value: show("rec", r) });
-    else if (oldRecs[i] !== r) items.push({ label: `Recommendation ${i + 1}`, value: show("rec", r) });
+    if (i >= oldRecs.length) items.push({ label: `Recommendation ${i + 1} (new; numbered by position)`, value: show("rec", r) });
+    else if (oldRecs[i] !== r) items.push({ label: `Recommendation ${i + 1} (numbered by position)`, value: show("rec", r) });
   });
   for (let i = now.recommendations.length; i < oldRecs.length; i++) {
-    items.push({ label: `Recommendation ${i + 1}`, value: "(removed)" });
+    items.push({ label: `Recommendation ${i + 1} (numbered by position)`, value: "(removed)" });
   }
   compareRows(before?.nextSteps ?? [], now.nextSteps, (_r, n) => `Next step ${n}`, NEXT_STEP_LABELS, items);
 }
