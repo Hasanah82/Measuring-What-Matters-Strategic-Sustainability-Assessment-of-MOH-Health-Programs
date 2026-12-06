@@ -27,7 +27,7 @@ export function StepBar() {
                     : "text-slate-700 hover:bg-slate-100")
                 }
               >
-                <span className="mr-1 text-xs opacity-75">{i + 1}.</span>
+                <span className="mr-1 text-xs">{i + 1}.</span>
                 {step.label}
               </Link>
             </li>
