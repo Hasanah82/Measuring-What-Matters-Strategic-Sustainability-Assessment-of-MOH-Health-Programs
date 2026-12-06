@@ -52,6 +52,8 @@ export function HomeView() {
   const [message, setMessage] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Each file choice gets a number; only the latest choice may open a question.
+  const latestChoice = useRef(0);
 
   // A box opened before another tab changed the saved data is out of date: close it.
   const open = pending && pending.changeCount === snap.changeCount && canEdit ? pending : null;
@@ -64,13 +66,18 @@ export function HomeView() {
 
   function run(action: Pending["kind"], token: string | null, draft?: Assessment) {
     setPending(null);
+    if (action === "open" && !draft) {
+      // An Open with no checked draft is never treated as anything else.
+      setMessage("No draft file was opened. Please choose the file again. Nothing was changed.");
+      return;
+    }
     const result =
       action === "new"
         ? store.startNew(token)
         : action === "demo"
           ? store.loadDemo(token)
-          : action === "open" && draft
-            ? store.openDraft(draft, token)
+          : action === "open"
+            ? store.openDraft(draft!, token)
             : store.reset(token);
     if (!result.ok) {
       setMessage(
@@ -103,16 +110,26 @@ export function HomeView() {
   }
 
   function downloadBackup() {
+    setMessage(null);
     const text = store.savedText();
-    if (text === null) return;
-    saveFile(text, backupFileName(new Date()), "text/plain");
+    if (text === null) {
+      setMessage("The saved data could not be read, so no backup file was made. Nothing was changed.");
+      return;
+    }
+    try {
+      saveFile(text, backupFileName(new Date()), "text/plain");
+    } catch {
+      setMessage("The backup file could not be created by the browser. Nothing was changed.");
+    }
   }
 
   async function onDraftChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // so the same file can be chosen again
+    const choice = ++latestChoice.current;
     setFileError(null);
     setMessage(null);
+    setPending(null); // a question about an earlier file is closed
     if (!file) return;
     // Never open over unsaved or conflicting work.
     store.flush();
@@ -133,6 +150,7 @@ export function HomeView() {
       setFileError("The browser could not read this file. Please check the file and try again.");
       return;
     }
+    if (choice !== latestChoice.current) return; // a newer file was chosen meanwhile
     const result = readDraftFile(bytes);
     if (!result.ok) {
       setFileError(result.message);

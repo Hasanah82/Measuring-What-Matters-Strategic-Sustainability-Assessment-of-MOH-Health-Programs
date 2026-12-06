@@ -40,7 +40,13 @@ export function CsvImport({ locked }: { locked: boolean }) {
       setState({ kind: "error", message: `This file is too large (${Math.ceil(file.size / 1024)} KB). The limit is 1 MB.` });
       return;
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch {
+      setState({ kind: "error", message: "The browser could not read this file. Please check the file and try again." });
+      return;
+    }
     const result = readIndicatorCsv(bytes, newId);
     setState(
       result.ok
@@ -98,7 +104,7 @@ export function CsvImport({ locked }: { locked: boolean }) {
                 <>
                   Importing will <strong>replace all {current} current {current === 1 ? "indicator" : "indicators"}</strong>,
                   including anything entered by hand and their remarks, sustainability domains, key indicator choices and
-                  &quot;Target met?&quot; answers.
+                  &quot;Target met?&quot; answers. <strong>This cannot be undone.</strong>
                 </>
               ) : (
                 <>There are no current indicators to replace.</>
