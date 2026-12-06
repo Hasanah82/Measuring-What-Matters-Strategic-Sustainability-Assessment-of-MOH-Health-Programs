@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Assessment, Indicator } from "@/lib/assessment";
 import { DECISION_OPTIONS, PROPOSED_NOTE } from "@/lib/decision";
 import { DEMO_BANNER } from "@/lib/demo";
@@ -82,7 +83,13 @@ function NotPrintable({ block }: { block: Exclude<PrintBlock, null> }) {
 }
 
 function Report({ record, block, onPrint }: { record: Assessment; block: PrintBlock; onPrint: () => void }) {
-  const [producedAt] = useState(() => new Date().toISOString());
+  // "Report produced" is set again at the moment of printing (also for Ctrl+P).
+  const [producedAt, setProducedAt] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const stamp = () => flushSync(() => setProducedAt(new Date().toISOString()));
+    window.addEventListener("beforeprint", stamp);
+    return () => window.removeEventListener("beforeprint", stamp);
+  }, []);
   const p = record.profile;
   const option = DECISION_OPTIONS.find((o) => o.id === record.decision.option);
   const summary = summarise(record);
@@ -91,10 +98,16 @@ function Report({ record, block, onPrint }: { record: Assessment; block: PrintBl
   return (
     <article className={`text-slate-900 ${block ? "print:hidden" : ""}`}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <p className="text-sm text-slate-600">
-          This report reads your saved assessment. Printing uses your browser&apos;s print window; nothing is sent
-          anywhere. In the print window you can choose &quot;Save as PDF&quot;.
-        </p>
+        <div className="text-sm text-slate-600">
+          <p>
+            This report reads your saved assessment. It is made in your browser and nothing is sent anywhere. Printing
+            uses your browser&apos;s print window, where you can choose &quot;Save as PDF&quot;.
+          </p>
+          <p className="mt-1">
+            Take care where the report goes: a shared printer, a PDF saved to a shared or synced folder, or a copy sent
+            by email can expose its contents. Handle printed and saved copies according to MOH document rules.
+          </p>
+        </div>
         <button
           type="button"
           onClick={onPrint}
@@ -120,13 +133,17 @@ function Report({ record, block, onPrint }: { record: Assessment; block: PrintBl
         </dl>
         <p className="mt-3 text-sm font-semibold">{ILLUSTRATIVE_LABEL}</p>
         {record.isDemo && <p className="mt-1 text-sm font-semibold">{DEMO_BANNER}</p>}
+        <p className="mt-1 text-xs text-slate-600">A dash (—) indicates information that has not been entered.</p>
       </header>
 
       {/* At a glance */}
       <section aria-labelledby="r-glance" className={sectionClass}>
         <h2 id="r-glance" className={h2Class}>At a glance</h2>
+        <p className="mt-2 text-sm font-semibold">{PROPOSED_NOTE}</p>
         <ProposedOption option={option} />
-        <Block label="Justification" value={record.decision.justification} />
+        <dl>
+          <Block label="Justification" value={record.decision.justification} />
+        </dl>
         <NextSteps steps={record.decision.nextSteps} />
       </section>
 
@@ -208,7 +225,9 @@ function Report({ record, block, onPrint }: { record: Assessment; block: PrintBl
         <h2 id="r-decision" className={h2Class}>Proposed decision</h2>
         <p className="mt-2 text-sm font-semibold">{PROPOSED_NOTE}</p>
         <ProposedOption option={option} />
-        <Block label="Justification" value={record.decision.justification} />
+        <dl>
+          <Block label="Justification" value={record.decision.justification} />
+        </dl>
         <h3 className="mt-3 font-semibold break-after-avoid">Recommendations</h3>
         {record.decision.recommendations.length === 0 ? (
           <p className="text-sm text-slate-600">None entered.</p>
@@ -244,7 +263,8 @@ function Report({ record, block, onPrint }: { record: Assessment; block: PrintBl
         ))}
       </section>
 
-      <p className="mt-10 border-t border-slate-300 pt-2 text-xs text-slate-600 print:hidden">{REPORT_FOOTER}</p>
+      {/* Also printed once at the end, in case the browser does not print page footers. */}
+      <p className="mt-10 border-t border-slate-300 pt-2 text-xs text-slate-600 break-inside-avoid">{REPORT_FOOTER}</p>
     </article>
   );
 }
